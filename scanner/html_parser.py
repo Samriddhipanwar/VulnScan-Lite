@@ -1,8 +1,15 @@
-
 from bs4 import BeautifulSoup
 
 
 def parse_html(html_content):
+
+    if not isinstance(html_content, str) or not html_content.strip():
+        return {
+            "title": None,
+            "description": None,
+            "cms_hint": None
+        }
+
     soup = BeautifulSoup(html_content, "html.parser")
 
     # Extract website title
@@ -16,7 +23,7 @@ def parse_html(html_content):
     )
 
     description = (
-        description_tag.get("content")
+        description_tag.get("content", "").strip() or None
         if description_tag else None
     )
 
@@ -26,7 +33,10 @@ def parse_html(html_content):
         attrs={"name": "generator"}
     )
 
-    cms = generator_tag.get("content") if generator_tag else None
+    cms = (
+        generator_tag.get("content", "").strip() or None
+        if generator_tag else None
+    )
 
     return {
         "title": title,

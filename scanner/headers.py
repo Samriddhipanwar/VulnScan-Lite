@@ -9,6 +9,9 @@ REQUIRED_HEADERS = [
 def check_security_headers(headers):
     findings = []
 
+    if not isinstance(headers, dict):
+        headers = {}
+
     normalized_headers = {
         name.lower(): value.strip()
         for name, value in headers.items()

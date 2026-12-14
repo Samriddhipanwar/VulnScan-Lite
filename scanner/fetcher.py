@@ -1,31 +1,54 @@
 
-from urllib.parse import urlparse
+import json
 import ipaddress
 import socket
 
+from pathlib import Path
+from urllib.parse import urlparse
+
 
 def validate_url(url):
+
+    # Reject invalid input types
+    if not isinstance(url, str) or not url.strip():
+        return False
+
     try:
-        parsed = urlparse(url)
+        parsed = urlparse(url.strip())
 
         # Allow only HTTP and HTTPS
-        if parsed.scheme not in ("http", "https"):
+        if parsed.scheme.lower() not in ("http", "https"):
             return False
 
+        # Require a valid hostname
         if not parsed.hostname:
             return False
 
-        # Reject credentials embedded in URLs
+        # Reject embedded credentials
         if parsed.username or parsed.password:
             return False
 
-        # Resolve the hostname and reject non-public IP addresses
+        # Validate port number
+        port = parsed.port
+
+        if port is not None and not (1 <= port <= 65535):
+            return False
+
+        port = port or (
+            443 if parsed.scheme.lower() == "https" else 80
+        )
+
+        # Resolve hostname
         addresses = socket.getaddrinfo(
             parsed.hostname,
-            parsed.port or (443 if parsed.scheme == "https" else 80),
+            port,
             type=socket.SOCK_STREAM
         )
 
+        if not addresses:
+            return False
+
+        # Reject non-public IP addresses
         for address in addresses:
             ip = ipaddress.ip_address(address[4][0])
 
@@ -34,15 +57,12 @@ def validate_url(url):
 
         return True
 
-    except (ValueError, OSError, socket.gaierror):
+    except (ValueError, OSError, TypeError):
         return False
 
 
-import json
-from pathlib import Path
-
-
 def load_observations():
+
     fixture_path = (
         Path(__file__).resolve().parents[1]
         / "fixtures"
