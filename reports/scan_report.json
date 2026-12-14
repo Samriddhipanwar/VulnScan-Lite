@@ -1,0 +1,98 @@
+[
+    {
+        "url": "https://secure.example.test",
+        "http_status": 200,
+        "fetch_error": null,
+        "security_headers": [
+            {
+                "header": "Content-Security-Policy",
+                "status": "pass",
+                "evidence": "Header is present with a non-empty value"
+            },
+            {
+                "header": "Strict-Transport-Security",
+                "status": "pass",
+                "evidence": "Header is present with a non-empty value"
+            },
+            {
+                "header": "X-Frame-Options",
+                "status": "pass",
+                "evidence": "Header is present with a non-empty value"
+            }
+        ],
+        "tls": {
+            "check_id": "tls_certificate",
+            "status": "pass",
+            "evidence": "Certificate is verified and has not expired"
+        },
+        "html_analysis": {
+            "title": null,
+            "description": null,
+            "cms_hint": null
+        }
+    },
+    {
+        "url": "http://demo.example.test",
+        "http_status": 200,
+        "fetch_error": null,
+        "security_headers": [
+            {
+                "header": "Content-Security-Policy",
+                "status": "fail",
+                "evidence": "Header is missing or empty"
+            },
+            {
+                "header": "Strict-Transport-Security",
+                "status": "unknown",
+                "evidence": "HSTS is evaluated on HTTPS responses"
+            },
+            {
+                "header": "X-Frame-Options",
+                "status": "fail",
+                "evidence": "Header is missing or empty"
+            }
+        ],
+        "tls": {
+            "check_id": "tls_certificate",
+            "status": "unknown",
+            "evidence": "TLS information is unavailable"
+        },
+        "html_analysis": {
+            "title": null,
+            "description": null,
+            "cms_hint": null
+        }
+    },
+    {
+        "url": "https://unknown.example.test",
+        "http_status": null,
+        "fetch_error": "timeout",
+        "security_headers": [
+            {
+                "header": "Content-Security-Policy",
+                "status": "unknown",
+                "evidence": "Request failed; headers could not be checked"
+            },
+            {
+                "header": "Strict-Transport-Security",
+                "status": "unknown",
+                "evidence": "Request failed; headers could not be checked"
+            },
+            {
+                "header": "X-Frame-Options",
+                "status": "unknown",
+                "evidence": "Request failed; headers could not be checked"
+            }
+        ],
+        "tls": {
+            "check_id": "tls_certificate",
+            "status": "unknown",
+            "evidence": "Request failed; TLS could not be checked"
+        },
+        "html_analysis": {
+            "title": null,
+            "description": null,
+            "cms_hint": null
+        }
+    }
+]
