@@ -1,6 +1,14 @@
 
 from uuid import uuid4
 from api.job_queue import JobQueue
+from api.database import (
+    init_db,
+    create_scan as save_scan,
+    update_scan,
+    get_scan,
+    get_all_scans,
+    recover_interrupted_scans
+)
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, HttpUrl
@@ -16,7 +24,9 @@ app = FastAPI(
     version="1.0.0"
 )
 job_queue = JobQueue(worker_count=1)
-
+# Initialize persistent database
+init_db()
+recover_interrupted_scans()
 
 
 # Load offline fixtures
@@ -70,6 +80,8 @@ def create_scan(request: ScanRequest):
         )
 
     scan_id = str(uuid4())
+    # Save scan in SQLite database
+    save_scan(scan_id, submitted_url)
 
     # Add scan to background queue
     job_queue.add_job(
@@ -92,9 +104,9 @@ def create_scan(request: ScanRequest):
 @app.get("/api/scan/{scan_id}/status")
 def get_scan_status(scan_id: str):
 
-    job = job_queue.get_job(scan_id)
+    scan = get_scan(scan_id)
 
-    if job is None:
+    if scan is None:
         raise HTTPException(
             status_code=404,
             detail="Scan ID not found"
@@ -102,37 +114,46 @@ def get_scan_status(scan_id: str):
 
     return {
         "scan_id": scan_id,
-        "status": job["status"]
+        "status": scan["status"]
     }
-
-
-
 
 @app.get("/api/scan/{scan_id}/result")
 def get_scan_result(scan_id: str):
 
-    job = job_queue.get_job(scan_id)
+    scan = get_scan(scan_id)
 
-    if job is None:
+    if scan is None:
         raise HTTPException(
             status_code=404,
             detail="Scan ID not found"
         )
 
-    if job["status"] in ["pending", "running"]:
+    if scan["status"] in ["pending", "running"]:
         raise HTTPException(
             status_code=202,
             detail="Scan is still processing"
         )
 
-    if job["status"] == "failed":
+    if scan["status"] == "failed":
         raise HTTPException(
             status_code=500,
-            detail=job["error"]
+            detail=scan["error"]
         )
 
     return {
         "scan_id": scan_id,
-        "status": job["status"],
-        "result": job["result"]
+        "status": scan["status"],
+        "result": scan["result"]
+    }
+
+
+
+@app.get("/api/scans")
+def get_scan_history():
+
+    scans = get_all_scans()
+
+    return {
+        "total_scans": len(scans),
+        "scans": scans
     }

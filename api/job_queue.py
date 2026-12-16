@@ -1,4 +1,5 @@
 
+from api.database import update_scan
 from queue import Queue
 from threading import Thread, Lock
 
@@ -40,17 +41,21 @@ class JobQueue:
                 with self.lock:
                     self.results[job_id]["status"] = "running"
 
+                update_scan(job_id,"running")    
+
                 # Process the job
                 result = data["processor"](data["record"])
 
                 with self.lock:
                     self.results[job_id]["result"] = result
                     self.results[job_id]["status"] = "completed"
+                update_scan(job_id, "completed", result=result)
 
             except Exception as error:
                 with self.lock:
                     self.results[job_id]["status"] = "failed"
                     self.results[job_id]["error"] = str(error)
-
+                update_scan(job_id, "failed", error=str(error))
+                
             finally:
                 self.jobs.task_done()
