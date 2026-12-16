@@ -1,0 +1,125 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VulnScan Lite | Security Dashboard</title>
+
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+
+    <div class="app-container">
+
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <h2 class="logo">🛡 VulnScan Lite</h2>
+
+            <nav>
+                <a href="#" class="active">Dashboard</a>
+                <a href="#scanner">New Scan</a>
+                <a href="#history">Scan History</a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <p>Passive Website Security Scanner</p>
+            </div>
+        </aside>
+
+
+        <!-- Main Content -->
+        <main class="main-content">
+
+            <header class="topbar">
+                <div>
+                    <h1>Security Dashboard</h1>
+                    <p>Monitor website security health</p>
+                </div>
+
+                <span class="status">● API Dashboard</span>
+            </header>
+
+
+            <!-- Statistics -->
+            <section class="stats-grid">
+
+                <div class="stat-card">
+                    <h3>Total Scans</h3>
+                    <p id="totalScans">0</p>
+                </div>
+
+                <div class="stat-card">
+                    <h3>Completed Scans</h3>
+                    <p id="completedScans">0</p>
+                </div>
+
+                <div class="stat-card">
+                    <h3>Average Score</h3>
+                    <p id="averageScore">0</p>
+                </div>
+
+            </section>
+
+
+            <!-- New Scan -->
+            <section class="panel" id="scanner">
+
+                <h2>Start New Assessment</h2>
+
+                <p>Enter a supported offline fixture URL.</p>
+
+                <div class="scan-form">
+                    <input
+                        type="url"
+                        id="websiteUrl"
+                        placeholder="https://secure.example.test"
+                    >
+
+                    <button id="scanButton" onclick="startScan()">
+                        Start Scan
+                    </button>
+                </div>
+
+                <p id="scanMessage"></p>
+
+            </section>
+
+
+            <!-- Scan History -->
+            <section class="panel" id="history">
+
+                <h2>Recent Scan History</h2>
+
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Website</th>
+                                <th>Status</th>
+                                <th>Scan ID</th>
+                                <th>Action</th>
+                                <th>Security Score</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="scanHistory">
+                            <tr>
+                                <td colspan="4">Loading scan history...</td>
+                            </tr>
+                        </tbody>
+
+                    </table>
+                </div>
+
+            </section>
+
+        </main>
+
+    </div>
+
+    <script src="/static/script.js"></script>
+
+</body>
+</html>

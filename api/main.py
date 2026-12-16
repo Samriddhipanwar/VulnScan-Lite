@@ -1,4 +1,9 @@
 
+from fastapi.responses import StreamingResponse
+from api.pdf_report import generate_pdf_report
+from fastapi.responses import FileResponse
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
 from uuid import uuid4
 from api.job_queue import JobQueue
 from api.database import (
@@ -22,6 +27,13 @@ app = FastAPI(
     title="VulnScan Lite",
     description="A passive website security health scanner",
     version="1.0.0"
+)
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+
+app.mount(
+    "/static",
+    StaticFiles(directory=FRONTEND_DIR),
+    name="static"
 )
 job_queue = JobQueue(worker_count=1)
 # Initialize persistent database
@@ -57,8 +69,13 @@ def home():
         "message": "Welcome to VulnScan Lite!",
         "status": "API is running"
     }
+@app.get("/dashboard")
+def dashboard():
+    return FileResponse(FRONTEND_DIR / "index.html")
 
-
+@app.get("/report")
+def report_page():
+    return FileResponse(FRONTEND_DIR / "report.html")
 
 @app.post("/api/scan")
 def create_scan(request: ScanRequest):
@@ -145,6 +162,35 @@ def get_scan_result(scan_id: str):
         "status": scan["status"],
         "result": scan["result"]
     }
+
+
+@app.get("/api/scan/{scan_id}/pdf")
+def download_scan_pdf(scan_id: str):
+
+    scan = get_scan(scan_id)
+
+    if scan is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Scan not found"
+        )
+
+    if scan["status"] != "completed":
+        raise HTTPException(
+            status_code=409,
+            detail="Scan is not completed yet"
+        )
+
+    pdf_buffer = generate_pdf_report(scan["result"])
+
+    return StreamingResponse(
+        pdf_buffer,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition":
+                f'attachment; filename="vulnscan-report-{scan_id}.pdf"'
+        }
+    )
 
 
 

@@ -1,0 +1,67 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Security Report | VulnScan Lite</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+    <main class="main-content">
+        <header>
+            <h1>Security Assessment Report</h1>
+            <p>VulnScan Lite — Website Security Analysis</p>
+        </header>
+        <div style="margin: 20px 0;">
+            <button id="downloadPdf">Download PDF Report</button>
+        </div>
+
+        <section class="panel">
+            <h2>Website Information</h2>
+            <p><strong>Website:</strong> <span id="website">Loading...</span></p>
+            <p><strong>Scan ID:</strong> <span id="scanId">Loading...</span></p>
+            <p><strong>HTTP Status:</strong> <span id="httpStatus">-</span></p>
+        </section>
+
+        <section class="stats-grid">
+            <div class="stat-card">
+                <h3>Security Score</h3>
+                <p id="score">--/100</p>
+            </div>
+
+            <div class="stat-card">
+                <h3>Security Rating</h3>
+                <p id="rating">Loading...</p>
+            </div>
+        </section>
+
+        <section class="panel">
+            <h2>Security Headers Analysis</h2>
+            <div id="headers">Loading...</div>
+        </section>
+
+        <section class="panel">
+            <h2>TLS Certificate Analysis</h2>
+            <div id="tls">Loading...</div>
+        </section>
+
+        <section class="panel">
+            <h2>Website Information Detected</h2>
+            <div id="websiteDetails">Loading...</div>
+        </section>
+
+        <section class="panel">
+            <h2>Security Recommendations</h2>
+            <div id="recommendations">Loading...</div>
+        </section>
+
+        <p>
+            <a href="/dashboard">← Back to Dashboard</a>
+        </p>
+    </main>
+
+    <script src="/static/report.js"></script>
+</body>
+</html>
