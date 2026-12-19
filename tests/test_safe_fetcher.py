@@ -2,6 +2,7 @@ import httpx
 from scanner.safe_fetcher import create_http_client
 import socket
 import pytest
+from scanner.safe_fetcher import build_pinned_request
 
 from scanner.safe_fetcher import (
     is_public_ip,
@@ -129,3 +130,65 @@ def test_client_does_not_follow_redirects():
 
     assert response.status_code == 302
     assert response.headers["Location"] == "https://other.example.test"
+
+def test_ip_pinning_metadata_is_preserved():
+    captured = {}
+
+    def handler(request):
+        captured["ip"] = request.url.host
+        captured["host"] = request.headers["host"]
+        captured["sni"] = request.extensions.get("sni_hostname")
+
+        return httpx.Response(200)
+
+    transport = httpx.MockTransport(handler)
+
+    with create_http_client(transport) as client:
+        client.get(
+            "https://8.8.8.8/",
+            headers={"Host": "example.test"},
+            extensions={"sni_hostname": "example.test"}
+        )
+
+    assert captured["ip"] == "8.8.8.8"
+    assert captured["host"] == "example.test"
+    assert captured["sni"] == "example.test"
+
+def test_build_pinned_request_accepts_approved_ip():
+    url, headers, extensions = build_pinned_request(
+        "https://example.test/page",
+        "8.8.8.8",
+        {"8.8.8.8"}
+    )
+
+    assert url == "https://8.8.8.8/page"
+    assert headers["Host"] == "example.test"
+    assert extensions["sni_hostname"] == "example.test"
+
+
+def test_build_pinned_request_rejects_unapproved_ip():
+    with pytest.raises(SafeFetchError):
+        build_pinned_request(
+            "https://example.test",
+            "1.1.1.1",
+            {"8.8.8.8"}
+        )
+
+def test_build_pinned_request_supports_ipv6():
+    url, headers, extensions = build_pinned_request(
+        "https://example.test/page",
+        "2001:4860:4860::8888",
+        {"2001:4860:4860::8888"}
+    )
+
+    assert url == "https://[2001:4860:4860::8888]/page"
+    assert headers["Host"] == "example.test"
+    assert extensions["sni_hostname"] == "example.test"
+
+def test_build_pinned_request_rejects_invalid_ip():
+    with pytest.raises(SafeFetchError):
+        build_pinned_request(
+            "https://example.test",
+            "not-an-ip",
+            {"not-an-ip"}
+        )

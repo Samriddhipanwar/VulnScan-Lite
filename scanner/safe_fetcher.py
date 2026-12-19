@@ -100,3 +100,70 @@ def create_http_client(transport):
             max_keepalive_connections=2
         )
     )
+
+def build_pinned_request(url, address, approved_addresses):
+    parsed = urlparse(url)
+
+    if parsed.scheme.lower() not in ("http", "https"):
+        raise SafeFetchError("Unsupported URL scheme.")
+
+    if not parsed.hostname:
+        raise SafeFetchError("Missing hostname.")
+
+    if (
+        parsed.username
+        or parsed.password
+        or parsed.fragment
+        or not parsed.hostname
+    ):
+        raise SafeFetchError("Invalid URL.")
+
+    if any(char.isspace() for char in url):
+        raise SafeFetchError("URL contains whitespace.")
+
+    try:
+        ip = ipaddress.ip_address(address)
+
+        if not ip.is_global:
+            raise SafeFetchError("IP address is not public.")
+        try:
+            approved_ips = {
+                ipaddress.ip_address(item).compressed
+                for item in approved_addresses
+            }
+        except ValueError as error:
+            raise SafeFetchError("Invalid approved IP address.") from error
+
+        if ip.compressed not in approved_ips:
+            raise SafeFetchError(
+                "IP address was not in the validated DNS results."
+            )
+        hostname = parsed.hostname.encode("idna").decode("ascii")
+        port = parsed.port
+
+        ip_host = f"[{ip.compressed}]" if ip.version == 6 else str(ip)
+
+        netloc = ip_host
+        if port is not None:
+            netloc += f":{port}"
+
+        pinned_url = parsed._replace(
+            netloc=netloc,
+            path=parsed.path or "/",
+            fragment=""
+        ).geturl()
+
+        host_header = hostname
+        if port is not None:
+            host_header += f":{port}"
+
+        headers = {"Host": host_header}
+
+        extensions = {}
+        if parsed.scheme.lower() == "https":
+            extensions["sni_hostname"] = hostname
+
+        return pinned_url, headers, extensions
+
+    except (ValueError, TypeError) as error:
+        raise SafeFetchError("Invalid pinned request.") from error
