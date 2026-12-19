@@ -192,3 +192,18 @@ def test_build_pinned_request_rejects_invalid_ip():
             "not-an-ip",
             {"not-an-ip"}
         )
+
+def test_build_pinned_request_rejects_non_string_url():
+    with pytest.raises(SafeFetchError):
+        build_pinned_request(None, "8.8.8.8", {"8.8.8.8"})
+
+
+def test_build_pinned_request_normalizes_hostname():
+    pinned_url, headers, extensions = build_pinned_request(
+        "https://EXAMPLE.COM",
+        "8.8.8.8",
+        {"8.8.8.8"}
+    )
+
+    assert headers["Host"] == "example.com"
+    assert extensions["sni_hostname"] == "example.com"

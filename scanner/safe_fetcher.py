@@ -102,6 +102,9 @@ def create_http_client(transport):
     )
 
 def build_pinned_request(url, address, approved_addresses):
+    if not isinstance(url, str) or not url.strip():
+        raise SafeFetchError("Invalid URL.")
+
     parsed = urlparse(url)
 
     if parsed.scheme.lower() not in ("http", "https"):
@@ -109,14 +112,6 @@ def build_pinned_request(url, address, approved_addresses):
 
     if not parsed.hostname:
         raise SafeFetchError("Missing hostname.")
-
-    if (
-        parsed.username
-        or parsed.password
-        or parsed.fragment
-        or not parsed.hostname
-    ):
-        raise SafeFetchError("Invalid URL.")
 
     if any(char.isspace() for char in url):
         raise SafeFetchError("URL contains whitespace.")
@@ -138,7 +133,7 @@ def build_pinned_request(url, address, approved_addresses):
             raise SafeFetchError(
                 "IP address was not in the validated DNS results."
             )
-        hostname = parsed.hostname.encode("idna").decode("ascii")
+        hostname = parsed.hostname.encode("idna").decode("ascii").lower()
         port = parsed.port
 
         ip_host = f"[{ip.compressed}]" if ip.version == 6 else str(ip)
