@@ -14,7 +14,16 @@ def validate_url(url):
         return False
 
     try:
-        parsed = urlparse(url.strip())
+        cleaned_url = url.strip()
+
+        # Reject whitespace and control characters
+        if any(ord(char) <= 32 or ord(char) == 127 for char in cleaned_url):
+            return False
+
+        parsed = urlparse(cleaned_url)
+        # Reject URLs containing fragments
+        if parsed.fragment:
+            return False
 
         # Allow only HTTP and HTTPS
         if parsed.scheme.lower() not in ("http", "https"):
@@ -37,6 +46,12 @@ def validate_url(url):
         port = port or (
             443 if parsed.scheme.lower() == "https" else 80
         )
+
+        # Normalize IP-literal hostnames
+        try:
+            ipaddress.ip_address(parsed.hostname)
+        except ValueError:
+            pass
 
         # Resolve hostname
         addresses = socket.getaddrinfo(
