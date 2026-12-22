@@ -1,17 +1,15 @@
 import httpx
-from scanner.safe_fetcher import create_http_client
 import socket
 import pytest
-from scanner.safe_fetcher import build_pinned_request
 
 from scanner.safe_fetcher import (
+    create_http_client,
+    build_pinned_request,
     is_public_ip,
     resolve_public_addresses,
     validate_redirect_url,
-    SafeFetchError
+    SafeFetchError,
 )
-from scanner.safe_fetcher import is_public_ip
-
 
 def test_public_ip():
     assert is_public_ip("8.8.8.8") is True
@@ -207,3 +205,33 @@ def test_build_pinned_request_normalizes_hostname():
 
     assert headers["Host"] == "example.com"
     assert extensions["sni_hostname"] == "example.com"
+
+def test_mock_transport_receives_pinned_request():
+    pinned_url, headers, extensions = build_pinned_request(
+        "https://example.com",
+        "8.8.8.8",
+        {"8.8.8.8"}
+    )
+
+    captured = {}
+
+    def handler(request):
+        captured["url"] = str(request.url)
+        captured["host"] = request.headers["host"]
+        captured["extensions"] = request.extensions
+
+        return httpx.Response(200, json={"status": "ok"})
+
+    transport = httpx.MockTransport(handler)
+
+    with create_http_client(transport) as client:
+        response = client.get(
+            pinned_url,
+            headers=headers,
+            extensions=extensions
+        )
+
+    assert response.status_code == 200
+    assert captured["url"].startswith("https://8.8.8.8")
+    assert captured["host"] == "example.com"
+    assert captured["extensions"]["sni_hostname"] == "example.com"
