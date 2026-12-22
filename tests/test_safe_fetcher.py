@@ -98,6 +98,25 @@ def test_reject_private_redirect(monkeypatch):
         validate_redirect_url("http://example.test")
 
 
+def test_validate_public_redirect_returns_approved_ips(monkeypatch):
+    fake_result = (
+        socket.AF_INET,
+        socket.SOCK_STREAM,
+        6,
+        "",
+        ("8.8.8.8", 443)
+    )
+
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda *args, **kwargs: [fake_result]
+    )
+
+    result = validate_redirect_url("https://example.test")
+
+    assert result == {"8.8.8.8"}
+
 def test_reject_unsupported_redirect():
     with pytest.raises(SafeFetchError):
         validate_redirect_url("ftp://example.test")    
@@ -258,3 +277,29 @@ def test_read_limited_response_rejects_large_response(monkeypatch):
 
     with pytest.raises(SafeFetchError):
         read_limited_response(response)
+
+def test_read_limited_response_stops_after_size_limit(monkeypatch):
+    import scanner.safe_fetcher as safe_fetcher
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "MAX_RESPONSE_BYTES",
+        5
+    )
+
+    class TrackingStream(httpx.SyncByteStream):
+        def __init__(self):
+            self.second_chunk_read = False
+
+        def __iter__(self):
+            yield b"x" * 8192
+            self.second_chunk_read = True
+            yield b"y"
+
+    stream = TrackingStream()
+    response = httpx.Response(200, stream=stream)
+
+    with pytest.raises(SafeFetchError):
+        read_limited_response(response)
+
+    assert stream.second_chunk_read is False

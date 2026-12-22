@@ -76,9 +76,12 @@ def validate_redirect_url(url):
             443 if parsed.scheme.lower() == "https" else 80
         )
 
-        resolve_public_addresses(parsed.hostname, port)
+        approved_addresses = resolve_public_addresses(
+             parsed.hostname,
+             port
+             )
 
-        return True
+        return approved_addresses
 
     except (ValueError, TypeError) as error:
         raise SafeFetchError("Invalid redirect URL.") from error
@@ -163,10 +166,16 @@ def build_pinned_request(url, address, approved_addresses):
     except (ValueError, TypeError) as error:
         raise SafeFetchError("Invalid pinned request.") from error
 
+
 def read_limited_response(response):
-    content = response.content
+    content = bytearray()
 
-    if len(content) > MAX_RESPONSE_BYTES:
-        raise SafeFetchError("Response exceeds the maximum allowed size.")
+    for chunk in response.iter_bytes(chunk_size=8192):
+        if len(content) + len(chunk) > MAX_RESPONSE_BYTES:
+            raise SafeFetchError(
+                "Response exceeds the maximum allowed size."
+            )
 
-    return content
+        content.extend(chunk)
+
+    return bytes(content)
