@@ -162,3 +162,11 @@ def build_pinned_request(url, address, approved_addresses):
 
     except (ValueError, TypeError) as error:
         raise SafeFetchError("Invalid pinned request.") from error
+
+def read_limited_response(response):
+    content = response.content
+
+    if len(content) > MAX_RESPONSE_BYTES:
+        raise SafeFetchError("Response exceeds the maximum allowed size.")
+
+    return content

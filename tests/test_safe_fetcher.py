@@ -8,6 +8,7 @@ from scanner.safe_fetcher import (
     is_public_ip,
     resolve_public_addresses,
     validate_redirect_url,
+    read_limited_response,
     SafeFetchError,
 )
 
@@ -235,3 +236,25 @@ def test_mock_transport_receives_pinned_request():
     assert captured["url"].startswith("https://8.8.8.8")
     assert captured["host"] == "example.com"
     assert captured["extensions"]["sni_hostname"] == "example.com"
+
+def test_read_limited_response_accepts_small_response():
+    response = httpx.Response(200, content=b"Hello")
+
+    result = read_limited_response(response)
+
+    assert result == b"Hello"
+
+
+def test_read_limited_response_rejects_large_response(monkeypatch):
+    import scanner.safe_fetcher as safe_fetcher
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "MAX_RESPONSE_BYTES",
+        5
+    )
+
+    response = httpx.Response(200, content=b"123456")
+
+    with pytest.raises(SafeFetchError):
+        read_limited_response(response)
