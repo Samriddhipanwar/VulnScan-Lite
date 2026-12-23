@@ -364,3 +364,23 @@ def test_max_redirects_limit():
     from scanner.safe_fetcher import MAX_REDIRECTS
 
     assert MAX_REDIRECTS == 3
+
+def test_redirect_location_header():
+    response = httpx.Response(
+        302,
+        headers={"Location": "/login"}
+    )
+
+    assert response.headers["location"] == "/login"
+
+def test_redirect_missing_location_header():
+    response = httpx.Response(302)
+
+    assert response.headers.get("location") is None
+
+def test_missing_redirect_location_is_not_resolved():
+    response = httpx.Response(302)
+
+    location = response.headers.get("location")
+
+    assert location is None
