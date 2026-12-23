@@ -65,7 +65,7 @@ def test_reject_private_dns_result(monkeypatch):
     )
 
     with pytest.raises(SafeFetchError):
-        resolve_public_addresses("example.test", 443)   
+        resolve_public_addresses("example.test", 443)
 
 def test_empty_dns_response(monkeypatch):
 
@@ -76,7 +76,7 @@ def test_empty_dns_response(monkeypatch):
     )
 
     with pytest.raises(SafeFetchError):
-        resolve_public_addresses("example.test", 443)   
+        resolve_public_addresses("example.test", 443)
 
 def test_reject_private_redirect(monkeypatch):
 
@@ -125,7 +125,7 @@ def test_validate_redirect_url_rejects_fragment():
 
 def test_reject_unsupported_redirect():
     with pytest.raises(SafeFetchError):
-        validate_redirect_url("ftp://example.test")    
+        validate_redirect_url("ftp://example.test")
 
 def test_create_http_client_uses_mock_transport():
     transport = httpx.MockTransport(
@@ -139,7 +139,7 @@ def test_create_http_client_uses_mock_transport():
         response = client.get("https://example.test")
 
     assert response.status_code == 200
-    assert response.json() == {"message": "Mock response"} 
+    assert response.json() == {"message": "Mock response"}
 
 def test_client_does_not_follow_redirects():
     transport = httpx.MockTransport(
@@ -384,3 +384,78 @@ def test_missing_redirect_location_is_not_resolved():
     location = response.headers.get("location")
 
     assert location is None
+
+def test_get_redirect_target_resolves_relative_url(monkeypatch):
+    from scanner import safe_fetcher
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "resolve_public_addresses",
+        lambda hostname, port: {"93.184.216.34"}
+    )
+
+    response = httpx.Response(
+        302,
+        headers={"Location": "/login"}
+    )
+
+    result = safe_fetcher.get_redirect_target(
+        response,
+        "https://example.com/account/"
+    )
+
+    assert result == (
+        "https://example.com/login",
+        {"93.184.216.34"}
+    )
+
+def test_get_redirect_target_rejects_missing_location():
+    from scanner.safe_fetcher import get_redirect_target
+
+    response = httpx.Response(302)
+
+    with pytest.raises(SafeFetchError):
+        get_redirect_target(
+            response,
+            "https://example.com/"
+        )
+
+def test_get_redirect_target_returns_none_for_normal_response(monkeypatch):
+    from scanner import safe_fetcher
+
+    def unexpected_dns_call(hostname, port):
+        raise AssertionError("DNS should not be called for a normal response.")
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "resolve_public_addresses",
+        unexpected_dns_call
+    )
+
+    response = httpx.Response(200)
+
+    result = safe_fetcher.get_redirect_target(
+        response,
+        "https://example.com/"
+    )
+
+    assert result is None
+
+def test_validate_redirect_url_rejects_whitespace():
+    from scanner.safe_fetcher import validate_redirect_url
+
+    with pytest.raises(SafeFetchError):
+        validate_redirect_url("https://example.com/test path")
+
+
+def test_validate_redirect_url_rejects_non_string():
+    from scanner.safe_fetcher import validate_redirect_url
+
+    with pytest.raises(SafeFetchError):
+        validate_redirect_url(None)
+
+def test_validate_redirect_url_rejects_control_characters():
+    from scanner.safe_fetcher import validate_redirect_url
+
+    with pytest.raises(SafeFetchError):
+        validate_redirect_url("https://example.com/\nlogin")

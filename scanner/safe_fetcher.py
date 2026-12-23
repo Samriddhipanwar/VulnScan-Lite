@@ -62,6 +62,12 @@ def resolve_public_addresses(hostname, port):
 def validate_redirect_url(url):
 
     try:
+        if not isinstance(url, str) or not url.strip():
+            raise SafeFetchError("Invalid redirect URL.")
+
+        if any(char.isspace() or ord(char) < 32 for char in url):
+            raise SafeFetchError("Redirect URL contains invalid characters.")
+
         parsed = urlparse(url)
 
         if parsed.scheme.lower() not in ("http", "https"):
@@ -72,7 +78,7 @@ def validate_redirect_url(url):
 
         if parsed.username or parsed.password:
             raise SafeFetchError("Redirect contains credentials.")
-        
+
         if parsed.fragment:
             raise SafeFetchError("Redirect URL contains a fragment.")
 
@@ -89,6 +95,24 @@ def validate_redirect_url(url):
 
     except (ValueError, TypeError) as error:
         raise SafeFetchError("Invalid redirect URL.") from error
+
+def get_redirect_target(response, current_url):
+    if response.status_code not in REDIRECT_STATUS_CODES:
+        return None
+
+    location = response.headers.get("location")
+
+    if not location:
+        raise SafeFetchError("Redirect response has no Location header.")
+
+    redirect_url = urljoin(current_url, location)
+
+    approved_addresses = validate_redirect_url(redirect_url)
+
+    if not approved_addresses:
+        raise SafeFetchError("No approved redirect addresses found.")
+
+    return redirect_url, approved_addresses
 
 def create_http_client(transport):
     return httpx.Client(
