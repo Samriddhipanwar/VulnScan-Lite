@@ -5,3 +5,5 @@ venv/
 .env
 .vscode/
 reports/vulnscan.db
+# Local TLS test private key
+tests/certs/test-key.pem

@@ -1,6 +1,8 @@
 import httpx
 import socket
 import pytest
+import ssl
+import threading
 
 from scanner.safe_fetcher import (
     create_http_client,
@@ -459,3 +461,66 @@ def test_validate_redirect_url_rejects_control_characters():
 
     with pytest.raises(SafeFetchError):
         validate_redirect_url("https://example.com/\nlogin")
+
+def run_local_tls_server():
+    server_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server_context.load_cert_chain(
+        certfile="tests/certs/test-cert.pem",
+        keyfile="tests/certs/test-key.pem"
+    )
+
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(1)
+
+    port = listener.getsockname()[1]
+
+    def handle_client():
+        try:
+            connection, _ = listener.accept()
+            with server_context.wrap_socket(connection, server_side=True):
+                pass
+        except ssl.SSLError:
+            pass
+        finally:
+            listener.close()
+
+    thread = threading.Thread(target=handle_client, daemon=True)
+    thread.start()
+
+    return port, thread
+
+def test_local_certificate_hostname_verification():
+    port, server_thread = run_local_tls_server()
+
+    context = ssl.create_default_context(
+        cafile="tests/certs/test-cert.pem"
+    )
+
+    # Correct hostname should be accepted.
+    with socket.create_connection(("127.0.0.1", port), timeout=2) as raw_socket:
+        with context.wrap_socket(
+            raw_socket,
+            server_hostname="localhost"
+        ):
+            pass
+
+    server_thread.join(timeout=2)
+    assert not server_thread.is_alive()
+
+def test_local_certificate_rejects_wrong_hostname():
+    port, server_thread = run_local_tls_server()
+
+    context = ssl.create_default_context(
+        cafile="tests/certs/test-cert.pem"
+    )
+
+    with socket.create_connection(("127.0.0.1", port), timeout=2) as raw_socket:
+        with pytest.raises(ssl.SSLCertVerificationError):
+            context.wrap_socket(
+                raw_socket,
+                server_hostname="wrong.example"
+            )
+
+    server_thread.join(timeout=2)
+    assert not server_thread.is_alive()
