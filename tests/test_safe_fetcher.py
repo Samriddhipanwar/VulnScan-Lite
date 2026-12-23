@@ -117,6 +117,12 @@ def test_validate_public_redirect_returns_approved_ips(monkeypatch):
 
     assert result == {"8.8.8.8"}
 
+def test_validate_redirect_url_rejects_fragment():
+    with pytest.raises(SafeFetchError):
+        validate_redirect_url(
+            "https://example.com/page#section"
+        )
+
 def test_reject_unsupported_redirect():
     with pytest.raises(SafeFetchError):
         validate_redirect_url("ftp://example.test")    
@@ -329,3 +335,4 @@ def test_build_pinned_request_rejects_invalid_port():
             "8.8.8.8",
             {"8.8.8.8"}
         )
+

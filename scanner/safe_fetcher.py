@@ -71,6 +71,9 @@ def validate_redirect_url(url):
 
         if parsed.username or parsed.password:
             raise SafeFetchError("Redirect contains credentials.")
+        
+        if parsed.fragment:
+            raise SafeFetchError("Redirect URL contains a fragment.")
 
         port = parsed.port or (
             443 if parsed.scheme.lower() == "https" else 80
