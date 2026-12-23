@@ -1,5 +1,5 @@
 import httpx
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urljoin
 import ipaddress
 import socket
 
@@ -8,6 +8,7 @@ CONNECT_TIMEOUT = 5.0
 READ_TIMEOUT = 10.0
 MAX_RESPONSE_BYTES = 1_000_000
 MAX_REDIRECTS = 3
+REDIRECT_STATUS_CODES = {301, 302, 303, 307, 308}
 
 class SafeFetchError(Exception):
     """Raised when a safe fetching check fails."""

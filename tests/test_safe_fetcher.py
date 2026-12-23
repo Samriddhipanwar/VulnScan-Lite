@@ -336,3 +336,31 @@ def test_build_pinned_request_rejects_invalid_port():
             {"8.8.8.8"}
         )
 
+def test_redirect_status_codes():
+    from scanner.safe_fetcher import REDIRECT_STATUS_CODES
+
+    assert REDIRECT_STATUS_CODES == {301, 302, 303, 307, 308}
+
+from urllib.parse import urljoin
+
+
+def test_relative_redirect_url_resolution():
+    base_url = "https://example.com/account/"
+    redirect_location = "/login"
+
+    result = urljoin(base_url, redirect_location)
+
+    assert result == "https://example.com/login"
+
+def test_absolute_redirect_url_resolution():
+    base_url = "https://example.com/account/"
+    redirect_location = "https://example.org/login"
+
+    result = urljoin(base_url, redirect_location)
+
+    assert result == "https://example.org/login"
+
+def test_max_redirects_limit():
+    from scanner.safe_fetcher import MAX_REDIRECTS
+
+    assert MAX_REDIRECTS == 3
