@@ -303,3 +303,29 @@ def test_read_limited_response_stops_after_size_limit(monkeypatch):
         read_limited_response(response)
 
     assert stream.second_chunk_read is False
+
+def test_build_pinned_request_rejects_credentials():
+    with pytest.raises(SafeFetchError):
+        build_pinned_request(
+            "https://user:pass@example.com",
+            "8.8.8.8",
+            {"8.8.8.8"}
+        )
+
+
+def test_build_pinned_request_rejects_fragment():
+    with pytest.raises(SafeFetchError):
+        build_pinned_request(
+            "https://example.com/page#section",
+            "8.8.8.8",
+            {"8.8.8.8"}
+        )
+
+
+def test_build_pinned_request_rejects_invalid_port():
+    with pytest.raises(SafeFetchError):
+        build_pinned_request(
+            "https://example.com:99999",
+            "8.8.8.8",
+            {"8.8.8.8"}
+        )

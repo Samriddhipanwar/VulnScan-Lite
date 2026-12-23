@@ -116,6 +116,9 @@ def build_pinned_request(url, address, approved_addresses):
     if not parsed.hostname:
         raise SafeFetchError("Missing hostname.")
 
+    if parsed.username or parsed.password or parsed.fragment:
+        raise SafeFetchError("Invalid URL.")
+
     if any(char.isspace() for char in url):
         raise SafeFetchError("URL contains whitespace.")
 
@@ -179,3 +182,17 @@ def read_limited_response(response):
         content.extend(chunk)
 
     return bytes(content)
+
+def safe_fetch(url, client):
+    approved_addresses = validate_redirect_url(url)
+
+    if not approved_addresses:
+        raise SafeFetchError("No approved IP addresses found.")
+
+    address = sorted(approved_addresses)[0]
+
+    pinned_url, headers, extensions = build_pinned_request(
+        url,
+        address,
+        approved_addresses
+    )
