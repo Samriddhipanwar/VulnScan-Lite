@@ -3,6 +3,8 @@ import socket
 import pytest
 import ssl
 import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from httpx import HTTPTransport
 
 from scanner.safe_fetcher import (
     create_http_client,
@@ -480,7 +482,7 @@ def run_local_tls_server():
             connection, _ = listener.accept()
             with server_context.wrap_socket(connection, server_side=True):
                 pass
-        except ssl.SSLError:
+        except (ssl.SSLError, ConnectionAbortedError, OSError):
             pass
         finally:
             listener.close()
@@ -524,3 +526,96 @@ def test_local_certificate_rejects_wrong_hostname():
 
     server_thread.join(timeout=2)
     assert not server_thread.is_alive()
+
+class LocalTLSHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"TLS test successful")
+
+    def log_message(self, format, *args):
+        pass
+
+def start_local_https_server():
+    server = HTTPServer(("127.0.0.1", 0), LocalTLSHandler)
+
+    server_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server_context.load_cert_chain(
+        "tests/certs/test-cert.pem",
+        "tests/certs/test-key.pem"
+    )
+
+    server.socket = server_context.wrap_socket(
+        server.socket,
+        server_side=True
+    )
+
+    thread = threading.Thread(
+        target=server.serve_forever,
+        daemon=True
+    )
+    thread.start()
+
+    return server, thread
+
+def test_httpx_verifies_hostname_when_connecting_to_ip():
+    server, thread = start_local_https_server()
+
+    context = ssl.create_default_context(
+        cafile="tests/certs/test-cert.pem"
+    )
+
+    transport = HTTPTransport(
+        verify=context,
+        trust_env=False
+    )
+
+    try:
+        port = server.server_address[1]
+
+        with httpx.Client(transport=transport) as client:
+            request = client.build_request(
+                "GET",
+                f"https://127.0.0.1:{port}",
+                extensions={"sni_hostname": "localhost"}
+            )
+
+            response = client.send(request)
+
+            assert response.status_code == 200
+            assert response.content == b"TLS test successful"
+
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+def test_httpx_rejects_wrong_hostname_when_connecting_to_ip():
+    server, thread = start_local_https_server()
+
+    context = ssl.create_default_context(
+        cafile="tests/certs/test-cert.pem"
+    )
+
+    transport = HTTPTransport(
+        verify=context,
+        trust_env=False
+    )
+
+    try:
+        port = server.server_address[1]
+
+        with httpx.Client(transport=transport) as client:
+            request = client.build_request(
+                "GET",
+                f"https://127.0.0.1:{port}",
+                extensions={"sni_hostname": "wrong.example"}
+            )
+
+            with pytest.raises(httpx.TransportError):
+                client.send(request)
+
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
