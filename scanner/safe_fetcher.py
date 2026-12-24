@@ -1,4 +1,5 @@
 import httpx
+import ssl
 from urllib.parse import urlparse, urljoin
 import ipaddress
 import socket
@@ -114,21 +115,31 @@ def get_redirect_target(response, current_url):
 
     return redirect_url, approved_addresses
 
+def create_safe_transport():
+    ssl_context = ssl.create_default_context()
+
+    return httpx.HTTPTransport(
+        verify=ssl_context,
+        trust_env=False,
+        http1=True,
+        http2=False,
+        limits=httpx.Limits(
+            max_connections=5,
+            max_keepalive_connections=2
+        ),
+        proxy=None,
+        retries=0
+    )
+
 def create_http_client(transport):
     return httpx.Client(
         transport=transport,
-        verify=True,
         follow_redirects=False,
-        trust_env=False,
         timeout=httpx.Timeout(
             connect=CONNECT_TIMEOUT,
             read=READ_TIMEOUT,
             write=5.0,
             pool=5.0
-        ),
-        limits=httpx.Limits(
-            max_connections=5,
-            max_keepalive_connections=2
         )
     )
 

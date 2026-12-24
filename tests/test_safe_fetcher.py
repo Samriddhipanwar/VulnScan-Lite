@@ -13,6 +13,7 @@ from scanner.safe_fetcher import (
     resolve_public_addresses,
     validate_redirect_url,
     read_limited_response,
+    create_safe_transport,
     SafeFetchError,
 )
 
@@ -130,6 +131,16 @@ def test_validate_redirect_url_rejects_fragment():
 def test_reject_unsupported_redirect():
     with pytest.raises(SafeFetchError):
         validate_redirect_url("ftp://example.test")
+
+def test_create_safe_transport_uses_verified_tls():
+    transport = create_safe_transport()
+
+    try:
+        assert isinstance(transport, httpx.HTTPTransport)
+        assert transport._pool._ssl_context.verify_mode == ssl.CERT_REQUIRED
+        assert transport._pool._ssl_context.check_hostname is True
+    finally:
+        transport.close()
 
 def test_create_http_client_uses_mock_transport():
     transport = httpx.MockTransport(
