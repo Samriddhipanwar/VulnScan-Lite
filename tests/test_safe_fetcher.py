@@ -5,10 +5,12 @@ import ssl
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from httpx import HTTPTransport
+from scanner.safe_fetcher import safe_fetch
 
 from scanner.safe_fetcher import (
     create_http_client,
     build_pinned_request,
+    build_fetch_result,
     is_public_ip,
     resolve_public_addresses,
     validate_redirect_url,
@@ -630,3 +632,248 @@ def test_httpx_rejects_wrong_hostname_when_connecting_to_ip():
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
+
+def test_safe_fetch_builds_pinned_request(monkeypatch):
+    captured = {}
+
+    monkeypatch.setattr(
+        "scanner.safe_fetcher.validate_redirect_url",
+        lambda url: {"93.184.216.34"}
+    )
+
+    def fake_build_pinned_request(url, address, approved_addresses):
+        captured["url"] = url
+        captured["address"] = address
+        captured["approved_addresses"] = approved_addresses
+
+        return (
+            "https://93.184.216.34/",
+            {"Host": "example.test"},
+            {"sni_hostname": "example.test"}
+        )
+
+    monkeypatch.setattr(
+        "scanner.safe_fetcher.build_pinned_request",
+        fake_build_pinned_request
+    )
+
+    mock_transport = httpx.MockTransport(
+        lambda request: httpx.Response(200, content=b"Test")
+    )
+
+    with httpx.Client(transport=mock_transport) as client:
+        safe_fetch("https://example.test", client=client)
+
+    assert captured["url"] == "https://example.test"
+    assert captured["address"] == "93.184.216.34"
+    assert captured["approved_addresses"] == {"93.184.216.34"}
+
+def test_build_fetch_result():
+    response = httpx.Response(
+        200,
+        headers={"content-type": "text/html"}
+    )
+
+    result = build_fetch_result(
+        "https://example.test",
+        response,
+        b"Test response"
+    )
+
+    assert result["url"] == "https://example.test"
+    assert result["status_code"] == 200
+    assert result["headers"]["content-type"] == "text/html"
+    assert result["body"] == b"Test response"
+
+def test_safe_fetch_returns_response_result(monkeypatch):
+    monkeypatch.setattr(
+        "scanner.safe_fetcher.validate_redirect_url",
+        lambda url: {"93.184.216.34"}
+    )
+
+    monkeypatch.setattr(
+        "scanner.safe_fetcher.build_pinned_request",
+        lambda url, address, approved_addresses: (
+            "https://93.184.216.34/",
+            {"Host": "example.test"},
+            {"sni_hostname": "example.test"}
+        )
+    )
+
+    mock_transport = httpx.MockTransport(
+        lambda request: httpx.Response(
+            200,
+            headers={"content-type": "text/html"},
+            content=b"Mock website response"
+        )
+    )
+
+    with httpx.Client(transport=mock_transport) as client:
+        result = safe_fetch(
+            "https://example.test",
+            client
+        )
+
+    assert result["url"] == "https://example.test"
+    assert result["status_code"] == 200
+    assert result["headers"]["content-type"] == "text/html"
+    assert result["body"] == b"Mock website response"
+
+def test_get_redirect_target_validates_resolved_destination(monkeypatch):
+    from scanner import safe_fetcher
+
+    captured = {}
+
+    def fake_validate(url):
+        captured["url"] = url
+        return {"93.184.216.34"}
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "validate_redirect_url",
+        fake_validate
+    )
+
+    response = httpx.Response(
+        302,
+        headers={"Location": "/login"}
+    )
+
+    safe_fetcher.get_redirect_target(
+        response,
+        "https://example.com/account/"
+    )
+
+    assert captured["url"] == "https://example.com/login"
+
+def test_safe_fetch_follows_valid_redirect(monkeypatch):
+    from scanner import safe_fetcher
+
+    validated_urls = []
+
+    def fake_validate(url):
+        validated_urls.append(url)
+        return {"93.184.216.34"}
+
+    def fake_build(url, address, approved_addresses):
+        pinned_url = url.replace(
+            "example.test",
+            "93.184.216.34"
+        )
+
+        return (
+            pinned_url,
+            {"Host": "example.test"},
+            {"sni_hostname": "example.test"}
+        )
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "validate_redirect_url",
+        fake_validate
+    )
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "build_pinned_request",
+        fake_build
+    )
+
+    def mock_response(request):
+        if request.url.path == "/start":
+            return httpx.Response(
+                302,
+                headers={"Location": "/final"}
+            )
+
+        return httpx.Response(
+            200,
+            content=b"Final response"
+        )
+
+    transport = httpx.MockTransport(mock_response)
+
+    with httpx.Client(transport=transport) as client:
+        result = safe_fetcher.safe_fetch(
+            "https://example.test/start",
+            client
+        )
+
+    assert len(validated_urls) == 2
+    assert validated_urls[1] == "https://example.test/final"
+    assert result["url"] == "https://example.test/final"
+    assert result["status_code"] == 200
+    assert result["body"] == b"Final response"
+
+def test_safe_fetch_rejects_too_many_redirects(monkeypatch):
+    from scanner import safe_fetcher
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "validate_redirect_url",
+        lambda url: {"93.184.216.34"}
+    )
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "build_pinned_request",
+        lambda url, address, approved: (
+            url.replace("example.test", "93.184.216.34"),
+            {"Host": "example.test"},
+            {"sni_hostname": "example.test"}
+        )
+    )
+
+    def mock_response(request):
+        return httpx.Response(
+            302,
+            headers={"Location": "/next"}
+        )
+
+    transport = httpx.MockTransport(mock_response)
+
+    with httpx.Client(transport=transport) as client:
+        with pytest.raises(
+            safe_fetcher.SafeFetchError,
+            match="Maximum redirect limit exceeded"
+        ):
+            safe_fetcher.safe_fetch(
+                "https://example.test/start",
+                client
+            )
+
+def test_safe_fetch_rejects_invalid_redirect(monkeypatch):
+    from scanner import safe_fetcher
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "resolve_public_addresses",
+        lambda hostname, port: {"93.184.216.34"}
+    )
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "build_pinned_request",
+        lambda url, address, approved: (
+            "https://93.184.216.34/",
+            {"Host": "example.test"},
+            {"sni_hostname": "example.test"}
+        )
+    )
+
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(
+            302,
+            headers={"Location": "ftp://example.test/file"}
+        )
+    )
+
+    with httpx.Client(transport=transport) as client:
+        with pytest.raises(
+            safe_fetcher.SafeFetchError,
+            match="Unsupported redirect scheme"
+        ):
+            safe_fetcher.safe_fetch(
+                "https://example.test/start",
+                client
+            )
