@@ -222,16 +222,71 @@ def read_limited_response(response):
 
     return bytes(content)
 
+def build_fetch_result(final_url, response, response_body):
+    return {
+        "url": final_url,
+        "status_code": response.status_code,
+        "headers": dict(response.headers),
+        "body": response_body
+    }
+
 def safe_fetch(url, client):
-    approved_addresses = validate_redirect_url(url)
+    current_url = url
+    redirect_count = 0
 
-    if not approved_addresses:
-        raise SafeFetchError("No approved IP addresses found.")
+    approved_addresses = validate_redirect_url(current_url)
 
-    address = sorted(approved_addresses)[0]
+    while True:
+        if not approved_addresses:
+            raise SafeFetchError("No approved IP addresses found.")
 
-    pinned_url, headers, extensions = build_pinned_request(
-        url,
-        address,
-        approved_addresses
-    )
+        address = sorted(approved_addresses)[0]
+
+        pinned_url, headers, extensions = build_pinned_request(
+            current_url,
+            address,
+            approved_addresses
+        )
+
+        request = client.build_request(
+            "GET",
+            pinned_url,
+            headers=headers
+        )
+
+        request.extensions.update(extensions)
+
+        response = client.send(
+            request,
+            follow_redirects=False,
+            stream=True
+        )
+
+        if response.status_code in REDIRECT_STATUS_CODES:
+            try:
+                if redirect_count >= MAX_REDIRECTS:
+                    raise SafeFetchError(
+                        "Maximum redirect limit exceeded."
+                    )
+
+                redirect_url, approved_addresses = get_redirect_target(
+                    response,
+                    current_url
+                )
+            finally:
+                response.close()
+
+            redirect_count += 1
+            current_url = redirect_url
+            continue
+
+        try:
+            response_body = read_limited_response(response)
+        finally:
+            response.close()
+
+        return build_fetch_result(
+            current_url,
+            response,
+            response_body
+        )
