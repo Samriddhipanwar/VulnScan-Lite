@@ -46,3 +46,17 @@ def test_redis_failure_returns_503():
             check_rate_limit(request)
 
         assert error.value.status_code == 503
+
+def test_redis_timeout_returns_503():
+    request = MagicMock()
+    request.client.host = "127.0.0.1"
+
+    with patch("api.rate_limiter.redis_client") as mock_redis:
+        mock_redis.eval.side_effect = redis.TimeoutError(
+            "Redis timed out"
+        )
+
+        with pytest.raises(HTTPException) as error:
+            check_rate_limit(request)
+
+        assert error.value.status_code == 503

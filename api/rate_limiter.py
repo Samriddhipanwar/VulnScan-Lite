@@ -20,9 +20,11 @@ redis_client = redis.Redis(
     host="localhost",
     port=6379,
     db=2,
-    decode_responses=True
+    decode_responses=True,
+    socket_connect_timeout=2,
+    socket_timeout=2,
+    health_check_interval=30
 )
-
 
 def check_rate_limit(request: Request):
     client_ip = request.client.host if request.client else "unknown"
