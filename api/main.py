@@ -5,16 +5,14 @@ from fastapi.responses import FileResponse
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 from uuid import uuid4
-from api.job_queue import JobQueue
+from api.tasks import run_scan
 from api.database import (
     init_db,
     create_scan as save_scan,
     update_scan,
     get_scan,
     get_all_scans,
-    recover_interrupted_scans
 )
-
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, HttpUrl
 
@@ -35,10 +33,8 @@ app.mount(
     StaticFiles(directory=FRONTEND_DIR),
     name="static"
 )
-job_queue = JobQueue(worker_count=1)
 # Initialize persistent database
 init_db()
-recover_interrupted_scans()
 
 
 # Load offline fixtures
@@ -77,16 +73,14 @@ def dashboard():
 def report_page():
     return FileResponse(FRONTEND_DIR / "report.html")
 
+
 @app.post("/api/scan")
 def create_scan(request: ScanRequest):
     submitted_url = str(request.url).rstrip("/")
 
-    # Find a matching offline fixture
     record = next(
-        (
-            item for item in observations
-            if item.get("url", "").rstrip("/") == submitted_url
-        ),
+        (item for item in observations
+         if item.get("url", "").rstrip("/") == submitted_url),
         None
     )
 
@@ -97,24 +91,32 @@ def create_scan(request: ScanRequest):
         )
 
     scan_id = str(uuid4())
-    # Save scan in SQLite database
+
     save_scan(scan_id, submitted_url)
 
-    # Add scan to background queue
-    job_queue.add_job(
-        scan_id,
-        {
-            "processor": process_scan,
-            "record": record
-        }
-    )
+    try:
+        task = run_scan.delay(scan_id, record)
+
+    except Exception as error:
+        update_scan(
+            scan_id,
+            "failed",
+            error=f"Could not queue scan: {error}"
+        )
+
+        raise HTTPException(
+            status_code=503,
+            detail="Scan queue is unavailable"
+        ) from error
 
     return {
         "message": "Scan job submitted successfully",
         "scan_id": scan_id,
+        "task_id": task.id,
         "url": submitted_url,
         "status": "pending"
     }
+
 
 
 
