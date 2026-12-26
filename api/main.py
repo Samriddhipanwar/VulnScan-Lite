@@ -6,6 +6,7 @@ from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 from uuid import uuid4
 from api.tasks import run_scan
+from api.rate_limiter import check_rate_limit
 from api.database import (
     init_db,
     create_scan as save_scan,
@@ -13,7 +14,7 @@ from api.database import (
     get_scan,
     get_all_scans,
 )
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends
 from pydantic import BaseModel, HttpUrl
 
 from scanner.core import process_record
@@ -75,7 +76,10 @@ def report_page():
 
 
 @app.post("/api/scan")
-def create_scan(request: ScanRequest):
+def create_scan(
+    request: ScanRequest,
+    _: None = Depends(check_rate_limit)
+):
     submitted_url = str(request.url).rstrip("/")
 
     record = next(
