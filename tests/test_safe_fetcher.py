@@ -114,6 +114,19 @@ def test_empty_dns_response(monkeypatch):
     with pytest.raises(SafeFetchError):
         resolve_public_addresses("example.test", 443)
 
+def test_resolve_public_addresses_handles_os_error(monkeypatch):
+    def raise_os_error(*args, **kwargs):
+        raise OSError("DNS system error")
+
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        raise_os_error
+    )
+
+    with pytest.raises(SafeFetchError):
+        resolve_public_addresses("example.test", 443)
+
 def test_reject_private_redirect(monkeypatch):
 
     fake_result = (

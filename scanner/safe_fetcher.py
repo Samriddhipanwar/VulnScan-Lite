@@ -56,7 +56,7 @@ def resolve_public_addresses(hostname, port):
 
         return addresses
 
-    except socket.gaierror as error:
+    except OSError as error:
         raise SafeFetchError(
             "Hostname could not be resolved."
         ) from error
