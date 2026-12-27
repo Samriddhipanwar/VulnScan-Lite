@@ -141,7 +141,7 @@ def get_scan_result(scan_id: str):
     if scan["status"] == "failed":
         raise HTTPException(
             status_code=500,
-            detail=scan["error"]
+            detail="Scan processing failed. Please try again later."
         )
 
     return {
