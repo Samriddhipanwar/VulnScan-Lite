@@ -16,11 +16,7 @@ from api.database import (
 )
 from fastapi import FastAPI, HTTPException, Depends
 from pydantic import BaseModel, HttpUrl
-
-from scanner.core import process_record
 from scanner.fetcher import load_observations
-from scanner.scoring import calculate_security_score
-from scanner.recommendations import generate_recommendations
 
 app = FastAPI(
     title="VulnScan Lite",
@@ -40,21 +36,6 @@ init_db()
 
 # Load offline fixtures
 observations = load_observations()
-
-def process_scan(record):
-    # Generate the security report
-    report = process_record(record)
-
-    # Calculate security score
-    security_score = calculate_security_score(report)
-    report["security_score"] = security_score
-
-    # Generate recommendations
-    recommendations = generate_recommendations(report)
-    report["recommendations"] = recommendations
-
-    return report
-
 
 class ScanRequest(BaseModel):
     url: HttpUrl
