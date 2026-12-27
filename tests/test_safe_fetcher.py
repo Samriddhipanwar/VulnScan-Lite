@@ -74,6 +74,35 @@ def test_reject_private_dns_result(monkeypatch):
     with pytest.raises(SafeFetchError):
         resolve_public_addresses("example.test", 443)
 
+
+def test_reject_mixed_public_and_private_dns_results(monkeypatch):
+
+    fake_results = [
+        (
+            socket.AF_INET,
+            socket.SOCK_STREAM,
+            6,
+            "",
+            ("8.8.8.8", 443)
+        ),
+        (
+            socket.AF_INET,
+            socket.SOCK_STREAM,
+            6,
+            "",
+            ("192.168.1.1", 443)
+        )
+    ]
+
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda *args, **kwargs: fake_results
+    )
+
+    with pytest.raises(SafeFetchError):
+        resolve_public_addresses("example.test", 443)
+
 def test_empty_dns_response(monkeypatch):
 
     monkeypatch.setattr(
@@ -226,6 +255,7 @@ def test_build_pinned_request_supports_ipv6():
     assert headers["Host"] == "example.test"
     assert extensions["sni_hostname"] == "example.test"
 
+
 def test_build_pinned_request_rejects_invalid_ip():
     with pytest.raises(SafeFetchError):
         build_pinned_request(
@@ -239,6 +269,15 @@ def test_build_pinned_request_rejects_non_string_url():
         build_pinned_request(None, "8.8.8.8", {"8.8.8.8"})
 
 
+def test_build_pinned_request_rejects_empty_hostname():
+    with pytest.raises(SafeFetchError):
+        build_pinned_request(
+            "https:///example.com",
+            "8.8.8.8",
+            {"8.8.8.8"}
+        )
+
+
 def test_build_pinned_request_normalizes_hostname():
     pinned_url, headers, extensions = build_pinned_request(
         "https://EXAMPLE.COM",
@@ -248,6 +287,14 @@ def test_build_pinned_request_normalizes_hostname():
 
     assert headers["Host"] == "example.com"
     assert extensions["sni_hostname"] == "example.com"
+
+def test_build_pinned_request_rejects_invalid_idna_hostname():
+    with pytest.raises(SafeFetchError):
+        build_pinned_request(
+            "https://invalid\u200b.example",
+            "8.8.8.8",
+            {"8.8.8.8"}
+        )
 
 def test_mock_transport_receives_pinned_request():
     pinned_url, headers, extensions = build_pinned_request(

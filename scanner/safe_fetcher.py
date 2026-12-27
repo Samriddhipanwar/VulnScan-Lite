@@ -3,6 +3,7 @@ import ssl
 from urllib.parse import urlparse, urljoin
 import ipaddress
 import socket
+import idna
 
 # Safe fetching limits
 CONNECT_TIMEOUT = 5.0
@@ -178,7 +179,11 @@ def build_pinned_request(url, address, approved_addresses):
             raise SafeFetchError(
                 "IP address was not in the validated DNS results."
             )
-        hostname = parsed.hostname.encode("idna").decode("ascii").lower()
+        hostname = idna.encode(
+            parsed.hostname,
+            uts46=False,
+            std3_rules=True
+        ).decode("ascii").lower()
         port = parsed.port
 
         ip_host = f"[{ip.compressed}]" if ip.version == 6 else str(ip)
@@ -205,9 +210,8 @@ def build_pinned_request(url, address, approved_addresses):
 
         return pinned_url, headers, extensions
 
-    except (ValueError, TypeError) as error:
+    except (ValueError, TypeError, idna.IDNAError) as error:
         raise SafeFetchError("Invalid pinned request.") from error
-
 
 def read_limited_response(response):
     content = bytearray()
