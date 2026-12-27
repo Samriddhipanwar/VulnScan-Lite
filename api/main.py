@@ -4,7 +4,7 @@ from api.pdf_report import generate_pdf_report
 from fastapi.responses import FileResponse
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
-from uuid import uuid4
+from uuid import UUID, uuid4
 from api.tasks import run_scan
 from api.rate_limiter import check_rate_limit
 from api.database import (
@@ -39,6 +39,15 @@ observations = load_observations()
 
 class ScanRequest(BaseModel):
     url: HttpUrl
+
+def validate_scan_id(scan_id: str):
+    try:
+        UUID(scan_id)
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid scan ID format"
+        )
 
 
 @app.get("/")
@@ -108,6 +117,8 @@ def create_scan(
 @app.get("/api/scan/{scan_id}/status")
 def get_scan_status(scan_id: str):
 
+    validate_scan_id(scan_id)
+
     scan = get_scan(scan_id)
 
     if scan is None:
@@ -123,6 +134,8 @@ def get_scan_status(scan_id: str):
 
 @app.get("/api/scan/{scan_id}/result")
 def get_scan_result(scan_id: str):
+
+    validate_scan_id(scan_id)
 
     scan = get_scan(scan_id)
 
@@ -153,6 +166,8 @@ def get_scan_result(scan_id: str):
 
 @app.get("/api/scan/{scan_id}/pdf")
 def download_scan_pdf(scan_id: str):
+    
+    validate_scan_id(scan_id)
 
     scan = get_scan(scan_id)
 
