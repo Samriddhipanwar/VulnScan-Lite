@@ -865,6 +865,54 @@ def test_safe_fetch_follows_valid_redirect(monkeypatch):
     assert result["status_code"] == 200
     assert result["body"] == b"Final response"
 
+def test_safe_fetch_allows_exactly_three_redirects(monkeypatch):
+    from scanner import safe_fetcher
+
+    request_count = 0
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "validate_redirect_url",
+        lambda url: {"93.184.216.34"}
+    )
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "build_pinned_request",
+        lambda url, address, approved: (
+            url.replace("example.test", "93.184.216.34"),
+            {"Host": "example.test"},
+            {"sni_hostname": "example.test"}
+        )
+    )
+
+    def mock_response(request):
+        nonlocal request_count
+        request_count += 1
+
+        if request_count <= 3:
+            return httpx.Response(
+                302,
+                headers={"Location": "/next"}
+            )
+
+        return httpx.Response(
+            200,
+            content=b"Final response"
+        )
+
+    transport = httpx.MockTransport(mock_response)
+
+    with httpx.Client(transport=transport) as client:
+        result = safe_fetcher.safe_fetch(
+            "https://example.test/start",
+            client
+        )
+
+    assert request_count == 4
+    assert result["status_code"] == 200
+    assert result["body"] == b"Final response"
+
 def test_safe_fetch_rejects_too_many_redirects(monkeypatch):
     from scanner import safe_fetcher
 
