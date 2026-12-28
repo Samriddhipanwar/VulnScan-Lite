@@ -779,6 +779,56 @@ def test_safe_fetch_returns_response_result(monkeypatch):
     assert result["headers"]["content-type"] == "text/html"
     assert result["body"] == b"Mock website response"
 
+def test_safe_fetch_closes_response_when_size_limit_exceeded(monkeypatch):
+    from scanner import safe_fetcher
+
+    class TrackingStream(httpx.SyncByteStream):
+        def __init__(self):
+            self.closed = False
+
+        def __iter__(self):
+            yield b"x" * (safe_fetcher.MAX_RESPONSE_BYTES + 1)
+
+        def close(self):
+            self.closed = True
+
+    stream = TrackingStream()
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "validate_redirect_url",
+        lambda url: {"93.184.216.34"}
+    )
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "build_pinned_request",
+        lambda url, address, approved: (
+            "https://93.184.216.34/",
+            {"Host": "example.test"},
+            {"sni_hostname": "example.test"}
+        )
+    )
+
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(
+            200,
+            stream=stream
+        )
+    )
+
+    with httpx.Client(transport=transport) as client:
+        with pytest.raises(
+            safe_fetcher.SafeFetchError,
+            match="maximum allowed size"
+        ):
+            safe_fetcher.safe_fetch(
+                "https://example.test",
+                client
+            )
+
+    assert stream.closed is True
+
 def test_get_redirect_target_validates_resolved_destination(monkeypatch):
     from scanner import safe_fetcher
 
