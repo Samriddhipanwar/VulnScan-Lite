@@ -524,6 +524,22 @@ def test_validate_redirect_url_rejects_whitespace():
     with pytest.raises(SafeFetchError):
         validate_redirect_url("https://example.com/test path")
 
+def test_validate_redirect_url_rejects_port_zero(monkeypatch):
+    from scanner import safe_fetcher
+
+    def unexpected_dns_call(hostname, port):
+        raise AssertionError("DNS should not be called for port zero.")
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "resolve_public_addresses",
+        unexpected_dns_call
+    )
+
+    with pytest.raises(SafeFetchError):
+        safe_fetcher.validate_redirect_url(
+            "https://example.com:0/"
+        )
 
 def test_validate_redirect_url_rejects_non_string():
     from scanner.safe_fetcher import validate_redirect_url

@@ -84,9 +84,13 @@ def validate_redirect_url(url):
         if parsed.fragment:
             raise SafeFetchError("Redirect URL contains a fragment.")
 
-        port = parsed.port or (
-            443 if parsed.scheme.lower() == "https" else 80
-        )
+        port = parsed.port
+
+        if port is None:
+            port = 443 if parsed.scheme.lower() == "https" else 80
+
+        if port == 0:
+            raise SafeFetchError("Invalid port.")
 
         hostname = idna.encode(
             parsed.hostname,
