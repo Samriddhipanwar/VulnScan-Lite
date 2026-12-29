@@ -195,6 +195,8 @@ def build_pinned_request(url, address, approved_addresses):
             std3_rules=True
         ).decode("ascii").lower()
         port = parsed.port
+        if port == 0:
+            raise SafeFetchError("Invalid port.")
 
         ip_host = f"[{ip.compressed}]" if ip.version == 6 else str(ip)
 

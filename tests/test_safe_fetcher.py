@@ -413,6 +413,14 @@ def test_build_pinned_request_rejects_invalid_port():
             {"8.8.8.8"}
         )
 
+def test_build_pinned_request_rejects_port_zero():
+    with pytest.raises(SafeFetchError):
+        build_pinned_request(
+            "https://example.com:0",
+            "8.8.8.8",
+            {"8.8.8.8"}
+        )
+
 def test_redirect_status_codes():
     from scanner.safe_fetcher import REDIRECT_STATUS_CODES
 
