@@ -779,6 +779,40 @@ def test_safe_fetch_returns_response_result(monkeypatch):
     assert result["headers"]["content-type"] == "text/html"
     assert result["body"] == b"Mock website response"
 
+def test_safe_fetch_propagates_transport_error(monkeypatch):
+    from scanner import safe_fetcher
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "validate_redirect_url",
+        lambda url: {"93.184.216.34"}
+    )
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "build_pinned_request",
+        lambda url, address, approved_addresses: (
+            "https://93.184.216.34/",
+            {"Host": "example.test"},
+            {"sni_hostname": "example.test"}
+        )
+    )
+
+    def failing_handler(request):
+        raise httpx.ConnectError(
+            "Test connection failure",
+            request=request
+        )
+
+    transport = httpx.MockTransport(failing_handler)
+
+    with httpx.Client(transport=transport) as client:
+        with pytest.raises(httpx.ConnectError):
+            safe_fetcher.safe_fetch(
+                "https://example.test",
+                client
+            )
+
 def test_safe_fetch_closes_response_when_size_limit_exceeded(monkeypatch):
     from scanner import safe_fetcher
 
