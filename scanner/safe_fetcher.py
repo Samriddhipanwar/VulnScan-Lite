@@ -88,10 +88,16 @@ def validate_redirect_url(url):
             443 if parsed.scheme.lower() == "https" else 80
         )
 
+        hostname = idna.encode(
+            parsed.hostname,
+            uts46=False,
+            std3_rules=True
+        ).decode("ascii").lower()
+
         approved_addresses = resolve_public_addresses(
-             parsed.hostname,
-             port
-             )
+            hostname,
+            port
+        )
 
         return approved_addresses
 

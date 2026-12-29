@@ -537,6 +537,47 @@ def test_validate_redirect_url_rejects_control_characters():
     with pytest.raises(SafeFetchError):
         validate_redirect_url("https://example.com/\nlogin")
 
+def test_validate_redirect_url_normalizes_idna_hostname(monkeypatch):
+    from scanner import safe_fetcher
+
+    captured = {}
+
+    def fake_resolve(hostname, port):
+        captured["hostname"] = hostname
+        captured["port"] = port
+        return {"93.184.216.34"}
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "resolve_public_addresses",
+        fake_resolve
+    )
+
+    result = safe_fetcher.validate_redirect_url(
+        "https://bücher.example/"
+    )
+
+    assert captured["hostname"] == "xn--bcher-kva.example"
+    assert captured["port"] == 443
+    assert result == {"93.184.216.34"}
+
+def test_validate_redirect_url_rejects_invalid_idna_hostname(monkeypatch):
+    from scanner import safe_fetcher
+
+    def unexpected_dns_call(hostname, port):
+        raise AssertionError("DNS should not be called for invalid IDNA.")
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "resolve_public_addresses",
+        unexpected_dns_call
+    )
+
+    with pytest.raises(SafeFetchError):
+        safe_fetcher.validate_redirect_url(
+            "https://invalid\u200b.example/"
+        )
+
 def run_local_tls_server():
     server_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     server_context.load_cert_chain(
