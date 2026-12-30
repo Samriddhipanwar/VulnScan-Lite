@@ -91,6 +91,7 @@ async function displayHistory(scans) {
 
         if (scan.status === "completed") {
             const viewButton = document.createElement("button");
+            viewButton.className = "action-button";
             viewButton.textContent = "View Report";
             viewButton.addEventListener("click", () => {
                 window.open(
