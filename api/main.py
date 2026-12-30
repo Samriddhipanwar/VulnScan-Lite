@@ -5,6 +5,7 @@ from fastapi.responses import FileResponse
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 from uuid import UUID, uuid4
+from urllib.parse import urlparse
 from api.tasks import run_scan
 from api.rate_limiter import check_rate_limit
 from api.database import (
@@ -36,6 +37,7 @@ init_db()
 
 # Load offline fixtures
 observations = load_observations()
+LIVE_ALLOWED_HOST = "remix-skillbridge-5773.ai.studio"
 
 class ScanRequest(BaseModel):
     url: HttpUrl
@@ -73,23 +75,55 @@ def create_scan(
     submitted_url = str(request.url).rstrip("/")
 
     record = next(
-        (item for item in observations
-         if item.get("url", "").rstrip("/") == submitted_url),
+        (
+            item for item in observations
+            if item.get("url", "").rstrip("/") == submitted_url
+        ),
         None
     )
 
+    live_scan = False
+
     if record is None:
-        raise HTTPException(
-            status_code=404,
-            detail="No offline fixture found for this URL"
-        )
+        parsed = urlparse(submitted_url)
+
+        try:
+            port = parsed.port
+        except ValueError:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid URL port."
+            )
+
+        if (
+            parsed.hostname != LIVE_ALLOWED_HOST
+            or parsed.scheme.lower() != "https"
+            or port not in (None, 443)
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.path not in ("", "/")
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="Live scanning is restricted to the approved SkillBridge homepage over HTTPS."
+            )
+
+        live_scan = True
 
     scan_id = str(uuid4())
 
     save_scan(scan_id, submitted_url)
 
     try:
-        task = run_scan.delay(scan_id, record)
+        if live_scan:
+            task = run_scan.delay(
+                scan_id,
+                live_url=submitted_url
+            )
+        else:
+            task = run_scan.delay(scan_id, record)
 
     except Exception as error:
         update_scan(

@@ -61,6 +61,49 @@ def resolve_public_addresses(hostname, port):
             "Hostname could not be resolved."
         ) from error
 
+def validate_allowed_host(url, allowed_hosts):
+    if allowed_hosts is None:
+        return
+
+    if not isinstance(allowed_hosts, (set, list, tuple)):
+        raise SafeFetchError("Invalid allowed-host configuration.")
+
+    try:
+        parsed = urlparse(url)
+
+        if (
+            parsed.scheme.lower() != "https"
+            or not parsed.hostname
+            or parsed.port not in (None, 443)
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.path not in ("", "/")
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise SafeFetchError("URL is outside the approved scope.")
+
+        hostname = idna.encode(
+            parsed.hostname,
+            uts46=False,
+            std3_rules=True
+        ).decode("ascii").lower()
+
+        normalized_hosts = {
+            idna.encode(
+                host,
+                uts46=False,
+                std3_rules=True
+            ).decode("ascii").lower()
+            for host in allowed_hosts
+        }
+
+        if hostname not in normalized_hosts:
+            raise SafeFetchError("Hostname is not authorized.")
+
+    except (ValueError, TypeError, idna.IDNAError) as error:
+        raise SafeFetchError("Invalid hostname.") from error
+
 def validate_redirect_url(url):
 
     try:
@@ -108,7 +151,7 @@ def validate_redirect_url(url):
     except (ValueError, TypeError) as error:
         raise SafeFetchError("Invalid redirect URL.") from error
 
-def get_redirect_target(response, current_url):
+def get_redirect_target(response, current_url, allowed_hosts=None):
     if response.status_code not in REDIRECT_STATUS_CODES:
         return None
 
@@ -118,6 +161,7 @@ def get_redirect_target(response, current_url):
         raise SafeFetchError("Redirect response has no Location header.")
 
     redirect_url = urljoin(current_url, location)
+    validate_allowed_host(redirect_url, allowed_hosts)
 
     approved_addresses = validate_redirect_url(redirect_url)
 
@@ -246,10 +290,11 @@ def build_fetch_result(final_url, response, response_body):
         "body": response_body
     }
 
-def safe_fetch(url, client):
+def safe_fetch(url, client, allowed_hosts=None):
     current_url = url
     redirect_count = 0
 
+    validate_allowed_host(current_url, allowed_hosts)
     approved_addresses = validate_redirect_url(current_url)
 
     while True:
@@ -287,7 +332,8 @@ def safe_fetch(url, client):
 
                 redirect_url, approved_addresses = get_redirect_target(
                     response,
-                    current_url
+                    current_url,
+                    allowed_hosts
                 )
             finally:
                 response.close()

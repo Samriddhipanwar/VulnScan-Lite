@@ -14,7 +14,9 @@ from scanner.safe_fetcher import (
     is_public_ip,
     resolve_public_addresses,
     validate_redirect_url,
+    validate_allowed_host,
     read_limited_response,
+    get_redirect_target,
     create_safe_transport,
     SafeFetchError,
 )
@@ -1134,3 +1136,118 @@ def test_safe_fetch_rejects_invalid_redirect(monkeypatch):
                 "https://example.test/start",
                 client
             )
+
+def test_validate_allowed_host_accepts_exact_hostname():
+    validate_allowed_host(
+        "https://remix-skillbridge-5773.ai.studio/",
+        {"remix-skillbridge-5773.ai.studio"}
+    )
+
+
+def test_validate_allowed_host_rejects_different_hostname():
+    with pytest.raises(SafeFetchError, match="not authorized"):
+        validate_allowed_host(
+            "https://example.com/",
+            {"remix-skillbridge-5773.ai.studio"}
+        )
+
+
+def test_validate_allowed_host_rejects_similar_hostname():
+    with pytest.raises(SafeFetchError, match="not authorized"):
+        validate_allowed_host(
+            "https://remix-skillbridge-5773.ai.studio.example.com/",
+            {"remix-skillbridge-5773.ai.studio"}
+        )
+
+
+def test_validate_allowed_host_is_case_insensitive():
+    validate_allowed_host(
+        "https://REMIX-SKILLBRIDGE-5773.AI.STUDIO/",
+        {"remix-skillbridge-5773.ai.studio"}
+    )
+
+
+def test_validate_allowed_host_rejects_invalid_configuration():
+    with pytest.raises(SafeFetchError, match="Invalid allowed-host"):
+        validate_allowed_host(
+            "https://remix-skillbridge-5773.ai.studio/",
+            "remix-skillbridge-5773.ai.studio"
+        )
+
+def test_get_redirect_target_rejects_different_hostname():
+    response = httpx.Response(
+        302,
+        headers={
+            "Location": "https://example.com/redirect"
+        }
+    )
+
+    with pytest.raises(SafeFetchError, match="outside the approved scope"):
+        get_redirect_target(
+            response,
+            "https://remix-skillbridge-5773.ai.studio/",
+            {"remix-skillbridge-5773.ai.studio"}
+        )
+
+
+def test_get_redirect_target_allows_same_hostname(monkeypatch):
+    from scanner import safe_fetcher
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "resolve_public_addresses",
+        lambda hostname, port: {"93.184.216.34"}
+    )
+
+    response = httpx.Response(
+        302,
+        headers={"Location": "/"}
+    )
+
+    result = get_redirect_target(
+        response,
+        "https://remix-skillbridge-5773.ai.studio/",
+        {"remix-skillbridge-5773.ai.studio"}
+    )
+
+    assert result == (
+        "https://remix-skillbridge-5773.ai.studio/",
+        {"93.184.216.34"}
+    )
+
+def test_safe_fetch_rejects_unauthorized_initial_hostname(monkeypatch):
+    from scanner import safe_fetcher
+
+    def unexpected_dns_call(hostname, port):
+        raise AssertionError("DNS must not run for unauthorized host.")
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "resolve_public_addresses",
+        unexpected_dns_call
+    )
+
+    with httpx.Client(
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(200)
+        )
+    ) as client:
+        with pytest.raises(SafeFetchError, match="not authorized"):
+            safe_fetch(
+                "https://example.com/",
+                client,
+                allowed_hosts={"remix-skillbridge-5773.ai.studio"}
+            )
+
+def test_get_redirect_target_rejects_same_host_subpath():
+    response = httpx.Response(
+        302,
+        headers={"Location": "/login"}
+    )
+
+    with pytest.raises(SafeFetchError):
+        get_redirect_target(
+            response,
+            "https://remix-skillbridge-5773.ai.studio/",
+            {"remix-skillbridge-5773.ai.studio"}
+        )

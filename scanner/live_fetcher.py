@@ -1,4 +1,5 @@
 import httpx
+from urllib.parse import urlparse
 from scanner.safe_fetcher import (
     safe_fetch,
     create_safe_transport,
@@ -16,10 +17,32 @@ def fetch_live_observation(url):
     """
 
     try:
+        parsed = urlparse(url)
+
+        try:
+            port = parsed.port
+        except ValueError as error:
+            raise SafeFetchError("Invalid URL port.") from error
+
+        if (
+            parsed.scheme.lower() != "https"
+            or parsed.hostname != "remix-skillbridge-5773.ai.studio"
+            or port not in (None, 443)
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.path not in ("", "/")
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise SafeFetchError("URL is not authorized for live scanning.")
         transport = create_safe_transport()
 
         with create_http_client(transport) as client:
-            result = safe_fetch(url, client)
+            result = safe_fetch(
+                url,
+                client,
+                allowed_hosts={"remix-skillbridge-5773.ai.studio"}
+            )
 
         body = result.get("body", b"")
 
