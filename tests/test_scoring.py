@@ -37,7 +37,6 @@ def test_missing_headers():
     assert result["score"] == 70
     assert result["rating"] == "Needs Improvement"
 
-
 def test_unknown_findings():
 
     report = {
@@ -49,8 +48,9 @@ def test_unknown_findings():
 
     result = calculate_security_score(report)
 
-    assert result["score"] == 100
-
+    assert result["score"] is None
+    assert result["rating"] == "Not Assessed"
+    assert result["coverage"] == 0
 
 def test_recommendations():
 

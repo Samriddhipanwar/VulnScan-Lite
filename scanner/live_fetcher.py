@@ -1,5 +1,7 @@
+import logging
 import httpx
 from urllib.parse import urlparse
+
 from scanner.safe_fetcher import (
     safe_fetch,
     create_safe_transport,
@@ -7,6 +9,7 @@ from scanner.safe_fetcher import (
     SafeFetchError,
 )
 
+logger = logging.getLogger(__name__)
 
 def fetch_live_observation(url):
     """
@@ -60,7 +63,12 @@ def fetch_live_observation(url):
             "fetch_error": None,
         }
 
-    except (SafeFetchError, httpx.HTTPError, OSError):
+    except (SafeFetchError, httpx.HTTPError, OSError) as error:
+        logger.exception(
+            "Live homepage fetch failed (%s): %s",
+            type(error).__name__,
+            error
+        )
         return {
             "url": url,
             "status": None,

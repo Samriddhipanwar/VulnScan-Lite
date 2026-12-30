@@ -39,5 +39,7 @@ def test_process_scan_handles_live_fetch_failure():
 
     assert report["fetch_error"] == "Live website fetch failed."
     assert report["tls"]["status"] == "unknown"
-    assert report["security_score"]["score"] == 100
+    assert report["security_score"]["score"] is None
+    assert report["security_score"]["rating"] == "Not Assessed"
+    assert report["security_score"]["coverage"] == 0
     assert report["recommendations"] == []
