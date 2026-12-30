@@ -795,6 +795,47 @@ def test_safe_fetch_builds_pinned_request(monkeypatch):
     assert captured["address"] == "93.184.216.34"
     assert captured["approved_addresses"] == {"93.184.216.34"}
 
+def test_safe_fetch_prefers_ipv4_when_both_are_available(monkeypatch):
+    from scanner import safe_fetcher
+
+    captured = {}
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "validate_redirect_url",
+        lambda url: {
+            "2600:1900:4242:200::",
+            "34.143.75.2",
+        }
+    )
+
+    def fake_build_pinned_request(url, address, approved_addresses):
+        captured["address"] = address
+
+        return (
+            "https://34.143.75.2/",
+            {"Host": "example.test"},
+            {"sni_hostname": "example.test"}
+        )
+
+    monkeypatch.setattr(
+        safe_fetcher,
+        "build_pinned_request",
+        fake_build_pinned_request
+    )
+
+    transport = httpx.MockTransport(
+        lambda request: httpx.Response(200, content=b"Test")
+    )
+
+    with httpx.Client(transport=transport) as client:
+        safe_fetcher.safe_fetch(
+            "https://example.test",
+            client
+        )
+
+    assert captured["address"] == "34.143.75.2"
+
 def test_build_fetch_result():
     response = httpx.Response(
         200,

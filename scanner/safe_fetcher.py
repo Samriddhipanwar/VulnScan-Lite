@@ -301,7 +301,16 @@ def safe_fetch(url, client, allowed_hosts=None):
         if not approved_addresses:
             raise SafeFetchError("No approved IP addresses found.")
 
-        address = sorted(approved_addresses)[0]
+        ipv4_addresses = sorted(
+            address
+            for address in approved_addresses
+            if ipaddress.ip_address(address).version == 4
+        )
+        address = (
+            ipv4_addresses[0]
+            if ipv4_addresses
+            else sorted(approved_addresses)[0]
+        )
 
         pinned_url, headers, extensions = build_pinned_request(
             current_url,
