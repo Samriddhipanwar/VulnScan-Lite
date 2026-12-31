@@ -169,7 +169,13 @@ async function startScan() {
         const data = await response.json();
 
         if (!response.ok) {
-            throw new Error(data.detail || "Scan could not be started.");
+            const errorMessage = Array.isArray(data.detail)
+                ? data.detail.map(error => error.msg || "Invalid input").join(", ")
+                : typeof data.detail === "string"
+                    ? data.detail
+                    : "Please enter a valid URL.";
+
+            throw new Error(errorMessage);
         }
 
         message.textContent = "Scan submitted. Waiting for result...";

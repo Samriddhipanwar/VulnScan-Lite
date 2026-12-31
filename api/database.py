@@ -3,19 +3,25 @@ import sqlite3
 import json
 from pathlib import Path
 from datetime import datetime, timezone
-
+from contextlib import contextmanager
 
 DB_PATH = Path(__file__).resolve().parent.parent / "reports" / "vulnscan.db"
 
-
+@contextmanager
 def get_connection():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
     connection = sqlite3.connect(DB_PATH, timeout=10)
     connection.row_factory = sqlite3.Row
 
-    return connection
-
+    try:
+        yield connection
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
 
 def init_db():
     with get_connection() as connection:

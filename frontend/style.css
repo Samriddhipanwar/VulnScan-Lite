@@ -172,7 +172,18 @@ body {
 
 /* History table */
 .table-container {
+    width: 100%;
     overflow-x: auto;
+}
+
+.table-container table {
+    width: 100%;
+    table-layout: fixed;
+}
+
+.table-container th,
+.table-container td {
+    overflow-wrap: anywhere;
 }
 
 table {
@@ -232,6 +243,18 @@ td {
 
     .scan-form {
         flex-direction: column;
+    }
+
+    .table-container th,
+    .table-container td {
+        padding: 8px 6px;
+        font-size: 11px;
+    }
+
+    .table-container .action-button {
+        padding: 7px 8px;
+        font-size: 11px;
+        white-space: normal;
     }
 }
 
