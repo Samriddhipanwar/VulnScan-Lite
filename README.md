@@ -1,27 +1,29 @@
-
 # VulnScan Lite
 
 ### Passive Website Security Health Scanner
 
-VulnScan Lite is a web-based educational security assessment tool that analyzes website security observations and generates an easy-to-understand security report.
+VulnScan Lite is a web-based educational security assessment tool designed to analyze website security observations and generate easy-to-understand security reports.
 
-It evaluates security headers, TLS observations, website information and security recommendations. Users can view scan results through a dashboard, track scan history and download PDF reports.
+It evaluates HTTP security headers, available TLS observations, website information and security recommendations. Users can view scan results through an interactive dashboard, track scan history and download PDF reports.
 
-> **Current implementation:** Scans use bundled offline fixtures. Live remote website scanning is not enabled.
+The application supports offline fixture-based scanning and a restricted live-scanning workflow with multiple safety protections.
 
 ## Features
 
-- Security header analysis
+- HTTP security header analysis
 - TLS security observation analysis
-- Website information and CMS hints
+- Website information and basic CMS hints
 - Educational security scoring (0–100)
+- Assessment coverage calculation
 - Automated security recommendations
 - Asynchronous scan processing using Celery and Redis
 - Scan status tracking
 - SQLite-based scan history
 - PDF security report generation
 - Redis-based API rate limiting
-- Safe-fetching foundation with URL validation, public IP checks, IP pinning, redirect validation and response limits
+- URL validation and live-scanning restrictions
+- Safe-fetching protections, including public IP validation, IP pinning, redirect validation and response size limits
+- Automated testing using Pytest
 
 ## Technology Stack
 
@@ -29,12 +31,14 @@ It evaluates security headers, TLS observations, website information and securit
 |---|---|
 | Backend | Python, FastAPI |
 | Frontend | HTML, CSS, JavaScript |
-| Background jobs | Celery |
-| Message broker and task backend | Redis |
+| Background task processing | Celery |
+| Message broker | Redis |
+| Task result backend | Redis |
 | Database | SQLite |
 | HTML parsing | BeautifulSoup4 |
 | HTTP client | HTTPX |
 | PDF generation | ReportLab |
+| Image support | Pillow |
 | Testing | Pytest |
 
 ## Project Architecture
@@ -43,37 +47,55 @@ It evaluates security headers, TLS observations, website information and securit
 flowchart TD
     A[User] --> B[Frontend Dashboard]
     B --> C[FastAPI]
-    C --> D[URL and Rate Limit Validation]
-    D --> E[Offline Fixture Loader]
-    E --> F[Celery Task Queue]
-    F --> G[Redis]
-    F --> H[Scanner Engine]
-    H --> I[Security Header Analysis]
-    H --> J[TLS Observation Analysis]
-    H --> K[Website Information]
-    I --> L[Scoring and Recommendations]
-    J --> L
-    K --> L
-    L --> M[SQLite Database]
-    M --> N[Dashboard and Report]
-    N --> O[PDF Export]
+    C --> D[URL Validation and Rate Limiting]
+
+    D --> E{Matching Offline Fixture?}
+
+    E -->|Yes| F[Offline Fixture]
+    E -->|No| G[Restricted Live URL Validation]
+
+    G --> H[Safe Fetcher]
+    H --> I[Approved Live Homepage]
+
+    F --> J[Celery Task Queue]
+    I --> J
+
+    J --> K[Redis]
+    J --> L[Scanner Engine]
+
+    L --> M[Security Header Analysis]
+    L --> N[TLS Observations]
+    L --> O[Website Information]
+
+    M --> P[Scoring and Recommendations]
+    N --> P
+    O --> P
+
+    P --> Q[SQLite Database]
+    Q --> R[Dashboard and Report]
+    R --> S[PDF Export]
 ```
 
 ## How It Works
 
-1. The user submits a URL through the dashboard.
-2. FastAPI validates the request and checks the rate limit.
-3. The application looks for a matching offline fixture.
-4. Celery processes the scan asynchronously using Redis.
-5. The scanner analyzes the available observations.
-6. The scoring engine calculates a security score.
-7. Recommendations are generated.
-8. Results and scan history are stored in SQLite.
-9. Users can view the report and download a PDF.
+1. The user submits a website URL through the dashboard.
+2. FastAPI validates the submitted URL and checks API rate limits.
+3. The application checks whether the URL matches an available offline fixture.
+4. If a fixture exists, the corresponding observations are passed to the background task.
+5. If no fixture exists, the application checks the restricted live-scanning allowlist.
+6. Approved live requests are processed through the safe-fetching implementation.
+7. Celery processes the scan asynchronously using Redis.
+8. The scanner analyzes available security observations.
+9. The scoring engine calculates the security score and assessment coverage.
+10. Recommendations are generated based on identified findings.
+11. Results and scan history are stored in SQLite.
+12. Users can view scan results and download PDF reports.
 
 ## Security Scoring
 
-The educational scoring system starts with 100 points.
+VulnScan Lite uses a simplified educational scoring system.
+
+The scoring process starts with 100 points.
 
 | Check | Deduction |
 |---|---:|
@@ -82,6 +104,8 @@ The educational scoring system starts with 100 points.
 
 The final score is restricted to the range 0–100.
 
+### Security Ratings
+
 | Score | Rating |
 |---|---|
 | 90–100 | Excellent |
@@ -89,7 +113,36 @@ The final score is restricted to the range 0–100.
 | 50–74 | Needs Improvement |
 | Below 50 | Poor |
 
-This is a simplified educational score, not a comprehensive security certification. Unknown observations do not incur deductions, so the score should be interpreted alongside the individual findings.
+### Assessment Coverage
+
+Assessment coverage represents the proportion of checks that produced an assessed result (`pass` or `fail`).
+
+- Passed checks do not reduce the score.
+- Failed checks apply the corresponding deduction.
+- Unknown checks are not treated as passed checks.
+- If no checks can be assessed, the score is reported as `Not Assessed`.
+
+The score should always be interpreted alongside assessment coverage and individual findings.
+
+This scoring system is educational and does not represent a comprehensive security certification.
+
+## Safe Fetching and Security Protections
+
+The live-fetching implementation includes several safeguards:
+
+- HTTPS-only live scanning.
+- Exact hostname allowlisting.
+- URL and port validation.
+- DNS resolution and public IP address validation.
+- IP pinning to reduce DNS rebinding risks.
+- TLS certificate verification.
+- Manual redirect validation.
+- Redirect count limits.
+- Connection and response timeouts.
+- Maximum response size limits.
+- Environment proxy usage disabled for safe HTTP requests.
+
+Live scanning is currently restricted to one explicitly configured homepage. It is not an unrestricted website scanner or a port-scanning tool.
 
 ## Project Structure
 
@@ -103,24 +156,29 @@ VulnScan-Lite/
 │   ├── rate_limiter.py
 │   ├── job_queue.py
 │   └── pdf_report.py
+│
 ├── scanner/
 │   ├── core.py
 │   ├── fetcher.py
 │   ├── safe_fetcher.py
+│   ├── live_fetcher.py
 │   ├── headers.py
 │   ├── tls.py
 │   ├── html_parser.py
 │   ├── scoring.py
 │   └── recommendations.py
+│
 ├── frontend/
 │   ├── index.html
 │   ├── report.html
 │   ├── script.js
 │   ├── report.js
 │   └── style.css
+│
 ├── fixtures/
 │   ├── http_observations.json
 │   └── url_cases.json
+│
 ├── tests/
 ├── reports/
 ├── requirements.txt
@@ -178,18 +236,24 @@ PONG
 
 ## Running the Application
 
+The application requires Redis, FastAPI and a Celery worker.
+
 Use three separate terminals.
 
 **Terminal 1 — Redis**
 
-Make sure Redis is running.
+Make sure Redis is running:
+
+```bash
+sudo service redis-server start
+```
 
 **Terminal 2 — FastAPI server**
 
 Activate your virtual environment and run:
 
 ```bash
-python -m uvicorn api.main:app --reload
+python -m uvicorn api.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
 **Terminal 3 — Celery worker**
@@ -200,7 +264,9 @@ Activate the same virtual environment and run:
 celery -A api.celery_app.celery_app worker --loglevel=info
 ```
 
-Open the dashboard:
+### Access the Application
+
+Dashboard:
 
 http://127.0.0.1:8000/dashboard
 
@@ -229,22 +295,30 @@ Run the automated test suite:
 python -m pytest -q
 ```
 
-The project has previously passed 93 automated tests.
+The latest verified test run completed with:
+
+- 119 tests passed.
+- 1 dependency deprecation warning.
+
+The warning relates to the Starlette TestClient and HTTPX integration and does not represent a failed test.
 
 ## Current Limitations
 
-- Scan results currently come from bundled offline fixtures.
-- Only URLs matching available fixtures can be scanned through the API.
-- Live remote website scanning is not enabled.
-- The safe-fetching module is implemented as a foundation but is not connected to live API scanning.
-- The scoring system is educational and does not replace a professional security audit.
+- Live scanning is restricted to one explicitly configured HTTPS homepage.
+- The application does not support unrestricted live website scanning.
+- TLS expiry and detailed cipher extraction are not yet implemented in the live-fetching workflow.
 - CMS identification is based on available observations and should be treated as a hint.
+- Security scoring is simplified and educational.
+- Assessment coverage should be considered when interpreting security scores.
+- The application is not a replacement for a professional security audit.
 
 ## Responsible Use
 
 VulnScan Lite is designed for passive, educational website security assessment.
 
-Only assess websites you own or have explicit permission to test. Do not use this project for unauthorized security testing.
+Only scan websites that you own or for which you have explicit authorization.
+
+The live-scanning restrictions should not be bypassed or disabled. Do not use this project for unauthorized security testing, exploitation or disruptive activity.
 
 ## Author
 
