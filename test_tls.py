@@ -5,7 +5,7 @@ from scanner.tls import check_tls
 # Test 1: Valid certificate
 valid_tls = {
     "verified": True,
-    "expires_at": "2027-01-01T00:00:00Z"
+    "expires_at": "2030-01-01T00:00:00Z"
 }
 
 result = check_tls(valid_tls)
@@ -17,7 +17,7 @@ print("TEST 1: Valid certificate - PASSED")
 # Test 2: Certificate verification failed
 failed_tls = {
     "verified": False,
-    "expires_at": "2027-01-01T00:00:00Z"
+    "expires_at": "2030-01-01T00:00:00Z"
 }
 
 result = check_tls(failed_tls)

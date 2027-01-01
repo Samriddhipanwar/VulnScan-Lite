@@ -1,4 +1,5 @@
 
+import os
 import redis
 from fastapi import HTTPException, Request
 
@@ -16,15 +17,26 @@ end
 return current_count
 """
 
-redis_client = redis.Redis(
-    host="localhost",
-    port=6379,
-    db=2,
-    decode_responses=True,
-    socket_connect_timeout=2,
-    socket_timeout=2,
-    health_check_interval=30
-)
+redis_url = os.getenv("REDIS_URL")
+
+if redis_url:
+    redis_client = redis.Redis.from_url(
+        redis_url,
+        decode_responses=True,
+        socket_connect_timeout=2,
+        socket_timeout=2,
+        health_check_interval=30
+    )
+else:
+    redis_client = redis.Redis(
+        host="localhost",
+        port=6379,
+        db=2,
+        decode_responses=True,
+        socket_connect_timeout=2,
+        socket_timeout=2,
+        health_check_interval=30
+    )
 
 def check_rate_limit(request: Request):
     client_ip = request.client.host if request.client else "unknown"
