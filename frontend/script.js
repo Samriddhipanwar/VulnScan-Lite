@@ -133,8 +133,8 @@ async function displayHistory(scans) {
             websiteCell,
             statusCell,
             idCell,
-            scoreCell,
-            actionCell
+            actionCell,
+            scoreCell
         );
 
         table.appendChild(row);
