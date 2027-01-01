@@ -25,6 +25,28 @@ The application supports offline fixture-based scanning and a restricted live-sc
 - Safe-fetching protections, including public IP validation, IP pinning, redirect validation and response size limits
 - Automated testing using Pytest
 
+## Screenshots
+
+### 1. Main Dashboard
+
+The dashboard displays scan statistics, website assessment controls and scan history.
+
+![VulnScan Lite Dashboard](screenshots/01-dashboard.png)
+
+### 2. Security Assessment Report
+
+The report displays security findings, assessment coverage, scoring and recommendations.
+
+![Security Assessment Report](screenshots/02-security-report.png)
+
+### 3. PDF Report
+
+VulnScan Lite also generates downloadable PDF security reports.
+
+![PDF Security Report](screenshots/03-pdf-report.png)
+
+---
+
 ## Technology Stack
 
 | Component | Technology |
