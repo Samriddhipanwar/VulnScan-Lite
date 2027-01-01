@@ -113,6 +113,63 @@ flowchart TD
 11. Results and scan history are stored in SQLite.
 12. Users can view scan results and download PDF reports.
 
+## Scanning Logic and Detection Methods
+
+VulnScan Lite uses passive observations collected from supported website responses.
+
+### 1. HTTP Security Header Checks
+
+The scanner checks the presence of three HTTP security headers:
+
+| Header | Purpose |
+|---|---|
+| Content-Security-Policy (CSP) | Helps control which resources a browser can load. |
+| Strict-Transport-Security (HSTS) | Instructs browsers to use HTTPS for future requests. |
+| X-Frame-Options | Helps protect against clickjacking. |
+
+Detection method:
+- Header names are normalized to lowercase.
+- A non-empty header value is marked as `pass`.
+- A missing or empty header is marked as `fail`.
+- HSTS is marked `unknown` for HTTP responses because it is evaluated on HTTPS responses.
+- If a request fails, header checks are marked `unknown`.
+
+The scanner checks header presence, not the quality of individual header policies.
+
+### 2. Website Information and CMS Hints
+
+The HTML parser uses BeautifulSoup to extract:
+
+- Page title from the HTML `<title>` element.
+- Meta description from `<meta name="description">`.
+- Possible CMS information from `<meta name="generator">`.
+
+These are informational observations, not confirmation of a particular CMS.
+
+### 3. TLS Certificate Checks
+
+The TLS module evaluates available certificate information:
+
+- Certificate verification status.
+- Availability and validity of the expiry date.
+- Whether the certificate has expired.
+
+Results are classified as `pass`, `fail` or `unknown`, depending on the available information.
+
+TLS cipher strength and certificate expiry extraction from live connections are not currently implemented.
+
+### 4. Result Classification
+
+Each security observation uses one of three statuses:
+
+| Status | Meaning |
+|---|---|
+| Pass | The implemented check succeeded. |
+| Fail | The implemented check identified a failure. |
+| Unknown | The check could not be reliably assessed. |
+
+Unknown results are not treated as successful checks.
+
 ## Security Scoring
 
 VulnScan Lite uses a simplified educational scoring system.

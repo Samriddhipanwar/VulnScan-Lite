@@ -293,3 +293,21 @@ button.action-button:hover {
     background: #0369a1 !important;
     border-color: #7dd3fc !important;
 }
+
+/* Responsible Use Disclaimer */
+.disclaimer-banner {
+    background: #1f2937;
+    border: 1px solid #92400e;
+    border-left: 4px solid #f59e0b;
+    color: #fcd34d;
+    padding: 14px 18px;
+    border-radius: 8px;
+    margin-bottom: 25px;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.disclaimer-banner strong {
+    color: #fbbf24;
+    margin-right: 4px;
+}
